@@ -1,90 +1,158 @@
 extends Node2D
 
-const GameConfigScript := preload("res://scripts/core/game_config.gd")
 const RainhopStateScript := preload("res://scripts/core/game_state.gd")
+const BallisticsScript := preload("res://scripts/core/ballistics.gd")
+const SaveManagerScript := preload("res://scripts/core/save_manager.gd")
+const AudioManagerScript := preload("res://scripts/core/audio_manager.gd")
 const GameWorldScene := preload("res://scenes/world/game_world.tscn")
+const HUDScene := preload("res://scenes/ui/hud.tscn")
+const GameOverScene := preload("res://scenes/ui/game_over.tscn")
+const PauseToastScene := preload("res://scenes/ui/pause_toast.tscn")
 
-const COLOR_CREAM := Color("#f2ead8")
-const COLOR_GOLD := Color("#f5c451")
-
+var save_mgr = SaveManagerScript.new()
+var audio_mgr: Node
 var world: Node2D
-var _hud_layer: CanvasLayer
-var _distance_label: Label
-var _firefly_label: Label
-var _game_over_panel: Control
-var _loss_label: Label
+var hud: CanvasLayer
+var game_over: CanvasLayer
+var pause_toast: CanvasLayer
 
 
 func _ready() -> void:
+	save_mgr.load_data()
+
+	audio_mgr = AudioManagerScript.new()
+	audio_mgr.name = "AudioManager"
+	add_child(audio_mgr)
+	audio_mgr.set_muted(save_mgr.muted)
+
 	world = GameWorldScene.instantiate()
 	add_child(world)
+	world.set_reduced_motion(save_mgr.reduced_motion)
+
+	hud = HUDScene.instantiate()
+	add_child(hud)
+	world.hud_top_block_y = hud.get_top_block_y()
+	hud.set_mute_state(save_mgr.muted)
+	hud.set_reduced_motion_state(save_mgr.reduced_motion)
+	hud.update_stats(0.0, save_mgr.best_distance_m, 0)
+	hud.set_ready_hints_visible(true, false)
+
+	game_over = GameOverScene.instantiate()
+	add_child(game_over)
+
+	pause_toast = PauseToastScene.instantiate()
+	add_child(pause_toast)
+
+	# Wire GameWorld -> Audio + UI
+	world.state_changed.connect(_on_world_state_changed)
 	world.stats_updated.connect(_on_stats_updated)
+	world.aim_started.connect(_on_aim_started)
+	world.jump_launched.connect(_on_jump_launched)
+	world.sink_warning.connect(_on_sink_warning)
+	world.landed_feedback.connect(_on_landed_feedback)
 	world.run_ended.connect(_on_run_ended)
 
-	_setup_basic_ui()
+	# Wire UI -> Main
+	hud.mute_toggled.connect(_on_mute_toggled)
+	hud.reduced_motion_toggled.connect(_on_reduced_motion_toggled)
+	game_over.replay_requested.connect(_on_replay_requested)
+	pause_toast.resume_requested.connect(_on_resume_requested)
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
-		if world != null:
-			world.pause_world()
+	if (
+		what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		or what == NOTIFICATION_APPLICATION_PAUSED
+		or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT
+	):
+		_handle_focus_lost()
 
 
-func _setup_basic_ui() -> void:
-	_hud_layer = CanvasLayer.new()
-	add_child(_hud_layer)
+func _handle_focus_lost() -> void:
+	if world == null:
+		return
+	if world.state.game_state == RainhopStateScript.GameState.PLAYING:
+		if world.pause_world() and pause_toast != null:
+			pause_toast.visible = true
+	else:
+		world.cancel_active_drag()
 
-	var safe_top := 24.0
-	var safe_rect := DisplayServer.get_display_safe_area()
-	if safe_rect.position.y > 0:
-		safe_top = maxf(safe_top, float(safe_rect.position.y))
 
-	_distance_label = Label.new()
-	_distance_label.position = Vector2(24.0, safe_top)
-	_distance_label.add_theme_color_override("font_color", COLOR_CREAM)
-	_distance_label.add_theme_font_size_override("font_size", 28)
-	_distance_label.text = "0,0 m"
-	_hud_layer.add_child(_distance_label)
-
-	_firefly_label = Label.new()
-	_firefly_label.position = Vector2(410.0, safe_top)
-	_firefly_label.add_theme_color_override("font_color", COLOR_GOLD)
-	_firefly_label.add_theme_font_size_override("font_size", 24)
-	_firefly_label.text = "* 0"
-	_hud_layer.add_child(_firefly_label)
-
-	_game_over_panel = VBoxContainer.new()
-	_game_over_panel.position = Vector2(110.0, 360.0)
-	_game_over_panel.custom_minimum_size = Vector2(320.0, 180.0)
-	_game_over_panel.visible = false
-	_hud_layer.add_child(_game_over_panel)
-
-	_loss_label = Label.new()
-	_loss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_loss_label.add_theme_color_override("font_color", COLOR_CREAM)
-	_loss_label.add_theme_font_size_override("font_size", 24)
-	_game_over_panel.add_child(_loss_label)
-
-	var replay_btn := Button.new()
-	replay_btn.text = "Chơi lại"
-	replay_btn.custom_minimum_size = Vector2(220.0, 64.0)
-	replay_btn.pressed.connect(_on_replay_pressed)
-	_game_over_panel.add_child(replay_btn)
+func _on_world_state_changed(new_state: int) -> void:
+	if hud != null:
+		hud.set_ready_hints_visible(new_state == RainhopStateScript.GameState.READY, false)
 
 
 func _on_stats_updated(distance_m: float, run_fireflies: int) -> void:
-	_distance_label.text = ("%.1f m" % distance_m).replace(".", ",")
-	_firefly_label.text = "* %d" % run_fireflies
+	var shown_best: float = maxf(save_mgr.best_distance_m, distance_m)
+	hud.update_stats(distance_m, shown_best, run_fireflies)
 
 
-func _on_run_ended(loss_reason: int, distance_m: float, _run_fireflies: int) -> void:
-	var reason_text := "Rơi xuống nước"
-	if loss_reason == RainhopStateScript.LossReason.PAD_SUNK:
-		reason_text = "Lá đã chìm"
-	_loss_label.text = "%s\n%s" % [reason_text, ("%.1f m" % distance_m).replace(".", ",")]
-	_game_over_panel.visible = true
+func _on_aim_started() -> void:
+	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("charge", -10.0, 1.0)
 
 
-func _on_replay_pressed() -> void:
-	_game_over_panel.visible = false
+func _on_jump_launched(power_ratio: float) -> void:
+	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("jump", -4.0, lerpf(0.92, 1.16, power_ratio))
+
+
+func _on_sink_warning() -> void:
+	audio_mgr.play_sfx("sink_warn", -6.0, 1.05)
+
+
+func _on_landed_feedback(zone: int, perfect_bonus: int, pickup_bonus: int, _world_pos: Vector2) -> void:
+	if pickup_bonus > 0:
+		audio_mgr.play_sfx("firefly_pickup", -3.0, 1.0)
+	if perfect_bonus > 0:
+		audio_mgr.play_sfx("land_perfect", -3.0, 1.0)
+	elif zone == BallisticsScript.LandingZone.EDGE_SAVE:
+		audio_mgr.play_sfx("land_edge", -4.0, 1.0)
+	else:
+		audio_mgr.play_sfx("land_normal", -4.0, 1.0)
+
+
+func _on_run_ended(loss_reason: int, distance_m: float, run_fireflies: int) -> void:
+	audio_mgr.play_sfx("splash_lose", -2.5, 1.0)
+	pause_toast.visible = false
+	var summary: Dictionary = save_mgr.record_run_result(distance_m, run_fireflies)
+	hud.update_stats(distance_m, save_mgr.best_distance_m, run_fireflies)
+	game_over.show_result(
+		loss_reason,
+		distance_m,
+		save_mgr.best_distance_m,
+		summary["is_new_best"],
+		run_fireflies,
+		save_mgr.total_fireflies,
+		save_mgr.storage_available,
+		false
+	)
+
+
+func _on_mute_toggled() -> void:
+	audio_mgr.unlock_audio()
+	save_mgr.muted = not save_mgr.muted
+	audio_mgr.set_muted(save_mgr.muted)
+	hud.set_mute_state(save_mgr.muted)
+	save_mgr.save_data()
+
+
+func _on_reduced_motion_toggled() -> void:
+	save_mgr.reduced_motion = not save_mgr.reduced_motion
+	world.set_reduced_motion(save_mgr.reduced_motion)
+	hud.set_reduced_motion_state(save_mgr.reduced_motion)
+	save_mgr.save_data()
+
+
+func _on_replay_requested() -> void:
+	audio_mgr.unlock_audio()
+	game_over.hide_overlay()
+	pause_toast.visible = false
 	world.reset_run()
+	hud.update_stats(0.0, save_mgr.best_distance_m, 0)
+
+
+func _on_resume_requested() -> void:
+	pause_toast.visible = false
+	world.resume_world()

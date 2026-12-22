@@ -4,6 +4,7 @@ const GameConfigScript := preload("res://scripts/core/game_config.gd")
 const RainhopStateScript := preload("res://scripts/core/game_state.gd")
 const BallisticsScript := preload("res://scripts/core/ballistics.gd")
 const LevelGeneratorScript := preload("res://scripts/core/level_generator.gd")
+const SaveManagerScript := preload("res://scripts/core/save_manager.gd")
 const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
 
 var _failures: int = 0
@@ -17,6 +18,7 @@ func _init() -> void:
 	_test_swept_landing_and_zones()
 	_test_pad_sinking_tiebreaker_and_firefly()
 	_test_level_generator_1000_segments()
+	_test_save_manager_resilience()
 
 	if _failures > 0:
 		printerr("FAILED: %d assertion(s) failed." % _failures)
@@ -287,3 +289,49 @@ func _test_level_generator_1000_segments() -> void:
 		min_sink_seen >= GameConfigScript.SINK_DURATION_MIN - 0.001,
 		"Sink duration never drops below fair minimum 2.2s (min=%.2fs)" % min_sink_seen
 	)
+
+
+func _test_save_manager_resilience() -> void:
+	var tmp_path := "user://test_rainhop_save_v1.json"
+	if FileAccess.file_exists(tmp_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
+
+	# 1. Missing file falls back cleanly to defaults
+	var mgr = SaveManagerScript.new(tmp_path)
+	_assert_true(not mgr.load_data() and mgr.best_distance_m == 0.0, "Missing save file uses clean defaults")
+
+	# 2. Recording runs updates best monotonically & accumulates fireflies
+	var res1: Dictionary = mgr.record_run_result(14.6, 5)
+	_assert_true(res1["is_new_best"] and res1["saved"], "First run sets new best and persists")
+	var res2: Dictionary = mgr.record_run_result(8.2, 3)
+	_assert_true(
+		not res2["is_new_best"] and absf(mgr.best_distance_m - 14.6) < 0.05 and mgr.total_fireflies == 8,
+		"Shorter run preserves best distance while accumulating fireflies"
+	)
+
+	# 3. Reloading from disk preserves settings, best record, and fireflies
+	mgr.muted = true
+	mgr.reduced_motion = true
+	mgr.save_data()
+	var mgr2 = SaveManagerScript.new(tmp_path)
+	_assert_true(
+		mgr2.load_data()
+		and absf(mgr2.best_distance_m - 14.6) < 0.05
+		and mgr2.total_fireflies == 8
+		and mgr2.muted
+		and mgr2.reduced_motion,
+		"Reload from disk restores record, fireflies, and settings"
+	)
+
+	# 4. Corrupted JSON falls back cleanly without crashing
+	var bad_file := FileAccess.open(tmp_path, FileAccess.WRITE)
+	if bad_file != null:
+		bad_file.store_string("{corrupt json!!!")
+		bad_file.close()
+	var mgr3 = SaveManagerScript.new(tmp_path)
+	_assert_true(
+		not mgr3.load_data() and mgr3.best_distance_m == 0.0 and mgr3.unlocked_skins.has("jade"),
+		"Corrupted save JSON safely resets to defaults"
+	)
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
