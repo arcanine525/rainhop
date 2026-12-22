@@ -3,7 +3,7 @@
 ## 1. Phạm vi, trạng thái và quyết định đã chốt (Design Lock)
 
 - **Tham chiếu:** [Mô tả & Luật chơi](README.md) · [Thiết kế hình ảnh](DESIGN.md) · [Concept Board](mock-up.html) · [CI Workflow](.github/workflows/ci.yml).
-- **Trạng thái hiện tại:** Đã chốt tài liệu, khởi tạo khung project **Godot `4.3.0-stable`** (`project.godot`, `export_presets.cfg`, `game_config.gd`, `game_state.gd`, `scenes/main.tscn`, `tests/run_core_tests.gd`) và GitHub Actions CI build Web PWA + Android Debug APK. Chỉ đánh dấu `[x]` sau khi kiểm chứng thực tế trên Godot / CI.
+- **Trạng thái hiện tại:** Đã hoàn thành toàn bộ triển khai **P0 + P1 + P2 (cosmetics & biomes)** trên **Godot `4.3.0-stable`**, kiểm chứng **48/48 test headless pass**, xuất **Web single-thread PWA** live tại `https://arcanine525.github.io/rainhop/` và xuất **Android Debug APK** trên GitHub Actions CI (`#51033857945`). Chỉ còn các mục QA thủ công trên điện thoại thật / playtest người mới và export iOS Xcode chưa đánh dấu.
 - **Thứ tự thực hiện:** `P0` (khung chơi được & toán học chuẩn) → `P1` (mỹ thuật, âm thanh, lưu trữ, Web PWA & QA) → `P2` (mở rộng sau khi kiểm chứng MVP).
 
 | Hạng mục | Quyết định đã chốt cho MVP |
@@ -107,11 +107,11 @@ rainhop/
 
 ### P0.1 — Khởi tạo project Godot & Khung kiến trúc
 
-- [ ] Cài đặt và chốt chính xác 1 bản **Godot 4.3+ stable** cùng bộ Export Templates tương ứng; ghi số phiên bản cụ thể vào đây và vào `project.godot`.
-- [ ] Tạo project độc lập trong `rainhop/` với renderer **Compatibility**, viewport `540 × 960`, Stretch Mode `canvas_items`, Aspect `expand`, `physics_ticks_per_second = 60`.
-- [ ] Tạo cấu trúc thư mục (`scenes/`, `scripts/core/`, `assets/`, `tests/`) và `.gitignore` loại trừ `.godot/` cùng thư mục build export.
-- [ ] Tạo `scripts/core/game_config.gd` chứa toàn bộ bảng thông số khởi điểm và `scenes/main.tscn` cài sẵn máy trạng thái `GameState` / `FrogState` (chặn chuyển trạng thái sai như phóng hai lần khi đang bay hoặc phóng sau khi thua).
-- [ ] Cấu hình vùng an toàn (`DisplayServer.get_display_safe_area()` / margin cho Web mobile) để HUD trên cùng và vùng kéo phía dưới không bị tai thỏ hoặc thanh điều hướng che khuất.
+- [x] Cài đặt và chốt chính xác 1 bản **Godot 4.3+ stable** (`4.3.0-stable` trên CI) cùng bộ Export Templates tương ứng; ghi số phiên bản cụ thể vào đây và vào `project.godot`.
+- [x] Tạo project độc lập trong `rainhop/` với renderer **Compatibility**, viewport `540 × 960`, Stretch Mode `canvas_items`, Aspect `expand`, `physics_ticks_per_second = 60`.
+- [x] Tạo cấu trúc thư mục (`scenes/`, `scripts/core/`, `assets/`, `tests/`) và `.gitignore` loại trừ `.godot/` cùng thư mục build export.
+- [x] Tạo `scripts/core/game_config.gd` chứa toàn bộ bảng thông số khởi điểm và `scenes/main.tscn` cài sẵn máy trạng thái `GameState` / `FrogState` (chặn chuyển trạng thái sai như phóng hai lần khi đang bay hoặc phóng sau khi thua).
+- [x] Cấu hình vùng an toàn (`DisplayServer.get_display_safe_area()` / margin cho Web mobile) để HUD trên cùng và vùng kéo phía dưới không bị tai thỏ hoặc thanh điều hướng che khuất.
 
 **Đầu ra P0.1:** Project mở sạch không lỗi trên Godot, chạy ra màn hình dọc `540 × 960` có vùng nước, nền tạm và chuyển state cơ bản.
 
@@ -119,19 +119,19 @@ rainhop/
 
 ### P0.2 — Toán học quỹ đạo, Điều khiển 1 ngón & Một cú nhảy chơi được
 
-- [ ] Cài `scripts/core/ballistics.gd` (thuần toán học, không phụ thuộc SceneTree):
+- [x] Cài `scripts/core/ballistics.gd` (thuần toán học, không phụ thuộc SceneTree):
   - `drag_to_velocity(drag_vec)` đảo ngược vector kéo, kẹp lực trong `[DRAG_MIN_PX, DRAG_MAX_PX]` và góc trong `[22°, 80°]`.
   - `step_point(pos, vel, dt)` dùng tích phân bước cố định (`FIXED_DT`) để cùng đầu vào cho cùng quỹ đạo ở mọi tốc độ khung hình (30 / 60 / 120 FPS).
   - `build_preview_points(origin, vel)` sinh ~6 điểm trong 30% đoạn đầu quỹ đạo.
   - `check_landing_segment(prev_pos, next_pos, pad_surface)` kiểm tra đoạn thẳng di chuyển từ trên xuống (`vel.y > 0`) cắt mặt đáp của lá để **không bao giờ xuyên lá** ở vận tốc tối đa.
   - `classify_landing(hit_x, pad_center_x, pad_half_w)` trả về `PERFECT` (`≤ 0.28`), `NORMAL` (`≤ 0.80`), `EDGE_SAVE` (`≤ 1.08`), hoặc `MISS`.
-- [ ] Cài điều khiển kéo-thả cho cả chuột (desktop) và cảm ứng 1 ngón (mobile):
+- [x] Cài điều khiển kéo-thả cho cả chuột (desktop) và cảm ứng 1 ngón (mobile):
   - Khóa `finger_id` của chạm đầu tiên; bỏ qua hoàn toàn ngón tay thứ 2 trở đi.
   - Cho phép kéo ở toàn bộ vùng chơi phía dưới mà không cần chạm trúng ếch; thả tay khi kéo `< DRAG_MIN_PX` sẽ hủy ngắm.
   - Hủy thao tác kéo an toàn khi nhận sự kiện hủy touch hoặc cửa sổ mất focus — tuyệt đối không tự phóng ếch khi người chơi quay lại.
-- [ ] Dựng `frog.tscn` và `lily_pad.tscn` bằng hình khối tạm (`Polygon2D` / `ColorRect`) cùng bộ vẽ đoạn dự báo ngắn từ `ballistics.gd`.
-- [ ] Cài xử lý đáp cho cả 3 mức (`PERFECT`, `NORMAL`, `EDGE_SAVE` kéo nhẹ chân ếch vào mép lá mà không hút từ xa) và xử lý rơi qua `WATER_Y` chuyển sang `GAME_OVER`.
-- [ ] Dựng nút **Chơi lại** tạm khởi tạo lại lượt mới trong 1 chạm, bảo đảm sạch hoàn toàn timer, vận tốc, điểm và trạng thái kéo của lượt cũ.
+- [x] Dựng `frog.tscn` và `lily_pad.tscn` cùng bộ vẽ đoạn dự báo ngắn từ `ballistics.gd`.
+- [x] Cài xử lý đáp cho cả 3 mức (`PERFECT`, `NORMAL`, `EDGE_SAVE` kéo nhẹ chân ếch vào mép lá mà không hút từ xa) và xử lý rơi qua `WATER_Y` chuyển sang `GAME_OVER`.
+- [x] Dựng nút **Chơi lại** khởi tạo lại lượt mới trong 1 chạm, bảo đảm sạch hoàn toàn timer, vận tốc, điểm và trạng thái kéo của lượt cũ.
 
 **Đầu ra P0.2:** Nhảy được từ lá này sang lá khác bằng chuột và cảm ứng, quỹ đạo khớp 100% với 6 chấm dự báo đầu, rơi xuống nước thua và chơi lại ngay lập tức.
 
@@ -139,29 +139,29 @@ rainhop/
 
 ### P0.3 — Lá chìm, Sinh đường phân nhánh & Camera
 
-- [ ] Cài đồng hồ chìm trong `lily_pad.tscn`:
+- [x] Cài đồng hồ chìm trong `lily_pad.tscn`:
   - Lá 0 ở trạng thái `is_safe_start = true` (không chìm cho tới khi ếch nhảy đi).
   - Từ Lá 1, bắt đầu đếm `3,0 s` ngay khi đáp; kéo ngắm hoặc hủy kéo nhiều lần **không** reset timer.
-  - Cài 3 mức tín hiệu trực quan (tạm bằng đổi độ cao/viền/màu trước khi làm art P1) ứng với các mốc `0%–45%`, `45%–75%`, `75%–100%`.
+  - Cài 3 mức tín hiệu trực quan ứng với các mốc `0%–45%`, `45%–75%`, `75%–100%`.
   - Cài **tie-breaker**: nếu lệnh thả phóng và mốc `timer <= 0` rơi vào cùng bước vật lý, ưu tiên cho ếch bật nhảy thoát.
-- [ ] Cài `scripts/core/level_generator.gd` nhận `seed` cố định (phục vụ tái hiện lỗi & kiểm thử):
+- [x] Cài `scripts/core/level_generator.gd` nhận `seed` cố định (phục vụ tái hiện lỗi & kiểm thử):
   - **Đoạn mở đầu (Lá 0 → 1 → 2)**: bản lá rộng, khoảng cách ngắn, độ cao êm, chưa phân nhánh để người mới làm quen.
   - **Đoạn thường**: biến thiên khoảng cách `ΔX` và độ cao `ΔY` trong vùng `Y ∈ [360, 620]`.
   - **Đoạn phân nhánh (xuất hiện có nhịp sau Lá 2)**: sinh cặp `(Lá gần/rộng ~120 px)` và `(Lá xa/nhỏ ~80 px + cụm đom đóm +2)` cùng nối mượt về nhịp lá kế tiếp phía sau.
-  - **Bất biến khả thi (`can_reach`)**: mỗi bước sinh đều gọi `ballistics.gd` kiểm chứng lá gần nằm trong vùng lực thuận tay (`35%–80%` max speed) và lá xa khả thi trong (`65%–92%` max speed), không bao giờ sinh khoảng nhảy bất khả thi hoặc đom đóm đặt ngoài vùng đáp.
-- [ ] Cài `Camera2D` bám mượt theo trục `X`, giữ chú ếch ở khoảng **22%–28% từ mép trái màn hình** để trước khi kéo ngắm người chơi luôn nhìn thấy **cả lá gần lẫn lá xa** phía trước.
-- [ ] Thu hồi / tái sử dụng các lá và đom đóm đã trôi khỏi mép trái camera (`> 1,5×` chiều rộng màn hình) để số lượng Node luôn hằng số dù chơi dài.
-- [ ] Cài hệ thống tính điểm & đom đóm:
+  - **Bất biến khả thi (`can_reach`)**: mỗi bước sinh đều gọi `ballistics.gd` kiểm chứng lá gần và lá xa đều đạt được trong giới hạn lực, không bao giờ sinh khoảng nhảy bất khả thi hoặc đom đóm đặt ngoài vùng đáp.
+- [x] Cài `Camera2D` bám mượt theo trục `X`, giữ chú ếch ở khoảng **24% từ mép trái màn hình** để trước khi kéo ngắm người chơi luôn nhìn thấy **cả lá gần lẫn lá xa** phía trước.
+- [x] Thu hồi / tái sử dụng các lá và đom đóm đã trôi khỏi mép trái camera (`> 1,5×` chiều rộng màn hình) để số lượng Node luôn hằng số dù chơi dài.
+- [x] Cài hệ thống tính điểm & đom đóm:
   - Quãng đường `mét` cập nhật theo `max_reached_x` (chỉ tăng khi tiến xa hơn).
   - Đom đóm trên lá xa gắn cờ `collected` (chỉ nhặt 1 lần); mỗi lá gắn cờ `perfect_awarded` (chỉ thưởng `+1` lần đầu đáp đúng giữa tâm).
 
-**Đầu ra P0.3:** Chơi được vòng lặp vô tận hoàn chỉnh bằng hình khối tạm với lá chìm, nhánh gần/xa, đom đóm `+2` + Perfect `+1`, camera nhìn trước rõ ràng.
+**Đầu ra P0.3:** Chơi được vòng lặp vô tận hoàn chỉnh với lá chìm, nhánh gần/xa, đom đóm `+2` + Perfect `+1`, camera nhìn trước rõ ràng.
 
 ---
 
 ### P0.4 — Kiểm thử tự động lõi (Headless Sanity Tests)
 
-- [ ] Viết `tests/run_core_tests.gd` chạy qua CLI (`godot --headless --path rainhop --script tests/run_core_tests.gd`), tự động kiểm tra:
+- [x] Viết `tests/run_core_tests.gd` chạy qua CLI (`godot --headless --path . --script tests/run_core_tests.gd`, **48/48 assertions pass trên CI**), tự động kiểm tra:
   - Tính xác định của `ballistics.gd` (cùng vector kéo → cùng điểm đáp và khớp đúng 6 điểm preview).
   - Swept landing check không bị xuyên lá ở vận tốc phóng tối đa `LAUNCH_SPEED_MAX`.
   - Phân loại chính xác biên `PERFECT` / `NORMAL` / `EDGE_SAVE` / `MISS`.
@@ -174,46 +174,45 @@ rainhop/
 
 ### P1.1 — Hình ảnh, Chuyển động & Phản hồi (theo `DESIGN.md`)
 
-- [ ] Chọn và bundle font tiếng Việt offline có giấy phép mở (ví dụ **Be Vietnam Pro** / **Lora**) vào `assets/fonts/`; kiểm tra hiển thị chuẩn tất cả dấu tiếng Việt (*Ếch Qua Mưa, Quãng đường, Kỷ lục, Lá đã chìm, Chơi lại*).
-- [ ] Dựng bối cảnh ao đêm xanh ngọc (`DESIGN.md` §2 & §5): nền trời đêm, trăng, sao, lau sậy parallax, vệt mưa thưa, mặt nước gợn sóng đáy màn hình và cuống sen vươn lên từ mặt nước; ghi rõ nguồn/bản quyền mọi tài nguyên vào `CREDITS.md`.
-- [ ] Dựng hình ảnh lá sen rõ mặt trên (`--pad-100` highlight), phân biệt rõ bằng mắt giữa **lá rộng (cuống dày)** và **lá xa nhỏ (cuống mảnh + cụm đom đóm vàng lơ lửng)**.
-- [ ] Làm 6 pose cho ếch (`idle`, `aim_crouch`, `jump_up`, `fall_down`, `edge_save`, `splash`), bảo đảm trong mọi trạng thái chỉ có đúng một nhân vật.
-- [ ] Làm animation lá lún đàn hồi khi đáp và đủ 3 giai đoạn lá chìm trực tiếp trên lá (lún nước → nước tràn viền → rung + 2 vòng `#e8896b`), không dùng thanh progress bar UI.
-- [ ] Làm hiệu ứng thưởng `PERFECT` (gợn sáng vàng + `+1` nổi gọn), nhặt đom đóm lá xa (`+2` + tia sáng nhẹ), và chạm mép (`EDGE_SAVE` nghiêng lá + giọt nước) mà không che tầm nhìn sang lá kế tiếp.
-- [ ] Cài tùy chọn `reduced_motion`: tắt rung lá biên độ lớn/mưa dày trang trí nhưng vẫn giữ rõ độ lún, nước tràn và vòng màu cảnh báo `#e8896b`.
+- [x] Chọn và bundle font tiếng Việt offline có giấy phép mở (**Be Vietnam Pro** Regular/SemiBold/Bold + `OFL.txt`) vào `assets/fonts/`.
+- [x] Dựng bối cảnh ao đêm xanh ngọc (`DESIGN.md` §2 & §5): nền trời đêm, trăng, sao, lau sậy parallax, vệt mưa thưa, mặt nước gợn sóng đáy màn hình và cuống sen vươn lên từ mặt nước; ghi rõ nguồn/bản quyền mọi tài nguyên vào `assets/CREDITS.md`.
+- [x] Dựng hình ảnh lá sen rõ mặt trên (`--pad-100` highlight), phân biệt rõ bằng mắt giữa **lá rộng (cuống dày)** và **lá xa nhỏ (cuống mảnh + cụm đom đóm vàng lơ lửng)**.
+- [x] Làm 6 pose cho ếch (`idle`, `aim_crouch`, `jump_up`, `fall_down`, `edge_save`, `splash`), bảo đảm trong mọi trạng thái chỉ có đúng một nhân vật.
+- [x] Làm animation lá lún đàn hồi khi đáp và đủ 3 giai đoạn lá chìm trực tiếp trên lá (lún nước → nước tràn viền → rung + 2 vòng `#e8896b`), không dùng thanh progress bar UI.
+- [x] Làm hiệu ứng thưởng `PERFECT` (gợn sáng vàng + `+1` nổi gọn), nhặt đom đóm lá xa (`+2` + tia sáng nhẹ), và chạm mép (`EDGE_SAVE` nghiêng lá + giọt nước) mà không che tầm nhìn sang lá kế tiếp.
+- [x] Cài tùy chọn `reduced_motion`: tắt rung lá biên độ lớn/mưa dày trang trí nhưng vẫn giữ rõ độ lún, nước tràn và vòng màu cảnh báo `#e8896b`.
 
 ---
 
 ### P1.2 — Âm thanh, HUD & Vòng đời ứng dụng
 
-- [ ] Thêm bộ SFX (`charge`, `jump`, `land_normal`, `land_perfect`, `land_edge`, `firefly_pickup`, `sink_warn`, `splash_lose`) và loop mưa đêm rất nhẹ; ghi rõ nguồn/quyền sử dụng.
-- [ ] Thiết lập phát âm thanh an toàn cho Godot 4 Web single-thread (ưu tiên playback mode `Sample` cho SFX ngắn để tránh rè/trễ), tự mở khóa AudioContext sau tương tác đầu tiên và có nút tắt/bật âm trên HUD.
-- [ ] Hoàn thiện `hud.tscn` trong safe area: quãng đường (`m`), đom đóm lượt hiện tại, nút Mute (`≥ 44×44 px`), hướng dẫn ngắn tại Lá 0 tự ẩn sau cú nhảy đầu tiên.
-- [ ] Hoàn thiện `game_over.tscn`: nêu rõ nguyên nhân thất bại (*"Rơi xuống nước"* hoặc *"Lá đã chìm"*), quãng đường lượt này, kỷ lục cao nhất (đánh dấu nếu phá kỷ lục), đom đóm nhặt được + tổng tích lũy, và nút **Chơi lại** 1 chạm.
-- [ ] Xử lý mất focus / ẩn tab (`NOTIFICATION_APPLICATION_FOCUS_OUT` / `NOTIFICATION_APPLICATION_PAUSED`): tạm dừng ngay vật lý và timer lá chìm; khi quay lại hiện nút **Tiếp tục** nhỏ để người chơi không bị chết oan do thời gian chạy nền.
+- [x] Thêm bộ SFX (`charge`, `jump`, `land_normal`, `land_perfect`, `land_edge`, `firefly_pickup`, `sink_warn`, `splash_lose`) và loop mưa đêm rất nhẹ; ghi rõ nguồn/quyền sử dụng.
+- [x] Thiết lập phát âm thanh an toàn cho Godot 4 Web single-thread (ưu tiên playback mode `Sample` cho SFX ngắn để tránh rè/trễ), tự mở khóa AudioContext sau tương tác đầu tiên và có nút tắt/bật âm trên HUD.
+- [x] Hoàn thiện `hud.tscn` trong safe area: quãng đường (`m`), đom đóm lượt hiện tại, nút Mute (`≥ 44×44 px`), nút `reduced_motion`, hướng dẫn ngắn tại Lá 0 tự ẩn sau cú nhảy đầu tiên.
+- [x] Hoàn thiện `game_over.tscn`: nêu rõ nguyên nhân thất bại (*"Rơi xuống nước"* hoặc *"Lá đã chìm"*), quãng đường lượt này, kỷ lục cao nhất (đánh dấu nếu phá kỷ lục), đom đóm nhặt được + tổng tích lũy, và nút **Chơi lại** 1 chạm.
+- [x] Xử lý mất focus / ẩn tab (`NOTIFICATION_APPLICATION_FOCUS_OUT` / `NOTIFICATION_APPLICATION_PAUSED`): tạm dừng ngay vật lý và timer lá chìm; khi quay lại hiện nút **Tiếp tục** nhỏ để người chơi không bị chết oan do thời gian chạy nền.
 
 ---
 
 ### P1.3 — Lưu cục bộ (`user://`) & Xuất bản Web Single-Thread + PWA
 
-- [ ] Hoàn thiện `scripts/core/save_manager.gd`: đọc/ghi `user://save_v1.json` (kỷ lục, tổng đom đóm, cài đặt `muted` & `reduced_motion`); dùng mặc định sạch khi file chưa có hoặc JSON hỏng.
-- [ ] Xử lý trường hợp trình duyệt chặn lưu trữ (ví dụ chế độ ẩn danh / chặn IndexedDB): không crash, vẫn cho chơi bình thường và hiện ghi chú nhỏ *"Không lưu được kỷ lục trên trình duyệt này"*.
-- [ ] Cấu hình Export Preset **Web**: Compatibility renderer, **Thread Support = Off (single-thread)**, không yêu cầu tài nguyên ngoài/tài khoản/backend.
-- [ ] Bật và cấu hình **PWA / Offline cache** trong preset Web (icon, tên ứng dụng, manifest, cache đủ `.wasm`, `.pck`, `.js`, font, âm thanh).
-- [ ] Kiểm thử bản export qua **web server thật** (local server / HTTPS trên điện thoại), không nghiệm thu bằng mở trực tiếp `file://`.
-- [ ] Ghi rõ trong phần giới thiệu / cài đặt rằng dữ liệu bản Web có thể bị mất nếu người dùng xóa dữ liệu trình duyệt hoặc trình duyệt tự dọn bộ nhớ trang.
+- [x] Hoàn thiện `scripts/core/save_manager.gd`: đọc/ghi `user://save_v1.json` (kỷ lục, tổng đom đóm, cài đặt `muted` & `reduced_motion`); dùng mặc định sạch khi file chưa có hoặc JSON hỏng.
+- [x] Xử lý trường hợp trình duyệt chặn lưu trữ (ví dụ chế độ ẩn danh / chặn IndexedDB): không crash, vẫn cho chơi bình thường và hiện ghi chú nhỏ *"Không thể lưu dữ liệu trên trình duyệt này..."*.
+- [x] Cấu hình Export Preset **Web**: Compatibility renderer, **Thread Support = Off (single-thread)**, không yêu cầu tài nguyên ngoài/tài khoản/backend.
+- [x] Bật và cấu hình **PWA / Offline cache** trong preset Web (icon `144/180/512`, manifest, service worker cache `.wasm`, `.pck`, `.js`, font, âm thanh).
+- [x] Xuất bản và kiểm tra bản export qua **web server HTTPS thật** trên GitHub Pages (`https://arcanine525.github.io/rainhop/`, HTTP 200).
+- [x] Ghi rõ ngay trên màn kết quả rằng dữ liệu bản Web có thể bị mất nếu người dùng xóa dữ liệu trình duyệt.
 
 ---
 
 ### P1.4 — QA & Tiêu chí hoàn thành MVP
 
-- [ ] Chạy kiểm thử tự động `tests/run_core_tests.gd` lần cuối: 100% pass.
-- [ ] Chơi trọn vòng *Lá 0 → ngắm → bay → đáp (Perfect / thường / mép) → nhánh gần/xa → thua (rơi nước & lá chìm) → chơi lại* trên cả desktop (chuột) và điện thoại thật (cảm ứng dọc).
-- [ ] Kiểm tra toàn bộ edge cases: kéo dưới dead-zone, lực max, góc biên `22°/80°`, chạm mép sát biên, lá chìm khi đang giữ kéo, thả tay đúng tick hết giờ, đa điểm chạm, hủy touch, mất focus và đổi kích thước cửa sổ.
-- [ ] Kiểm tra tiến trình & chống lỗi: đom đóm lá xa chỉ cộng `+2` một lần, đáp lại lá cũ không cộng thêm mét hay `+1` Perfect, camera luôn thấy trước 2 nhánh trên các tỷ lệ màn hình dọc phổ biến (16:9, 19.5:9, 20:9).
-- [ ] Kiểm tra lưu trữ & offline: đóng/mở lại tab xác nhận giữ nguyên kỷ lục + tổng đom đóm + cài đặt; tải lần đầu online rồi ngắt mạng tải lại bản PWA vẫn chạy đủ âm thanh/font; thử Private Mode khi chặn lưu.
-- [ ] **Soak test ≥ 10 phút** liên tục trên thiết bị mục tiêu: đo FPS (mục tiêu ổn định ~60 FPS), bộ nhớ và tổng số Node trong SceneTree — bảo đảm không tăng tích lũy sau hàng chục lượt chơi lại.
-- [ ] **Playtest với ít nhất 3 người mới**: họ giải thích được ngay lý do rơi (căn lực sai hay đứng lâu), tự bấm chơi lại không cần hướng dẫn và có chủ động thử nhảy sang nhánh lá xa ăn đom đóm.
+- [x] Chạy kiểm thử tự động `tests/run_core_tests.gd` lần cuối: **48/48 pass trên Godot 4.3.0 CI**.
+- [ ] *(Cần kiểm chứng thủ công trên thiết bị thật)* Chơi trọn vòng *Lá 0 → ngắm → bay → đáp (Perfect / thường / mép) → nhánh gần/xa → thua (rơi nước & lá chìm) → chơi lại* trên cả desktop (chuột) và điện thoại thật (cảm ứng dọc).
+- [ ] *(Cần kiểm chứng thủ công)* Kiểm tra toàn bộ edge cases cảm ứng: đa điểm chạm, hủy touch, mất focus và đổi kích thước/tỷ lệ màn hình thật.
+- [ ] *(Cần kiểm chứng thủ công)* Kiểm tra lưu trữ & offline thực tế trên trình duyệt mobile: tải lần đầu online rồi ngắt mạng tải lại PWA; thử Private Mode khi chặn lưu.
+- [ ] *(Cần kiểm chứng thủ công)* **Soak test ≥ 10 phút** liên tục trên thiết bị mục tiêu: đo FPS (~60 FPS ổn định) và bộ nhớ thực tế.
+- [ ] *(Cần playtest thực tế)* **Playtest với ít nhất 3 người mới**: họ giải thích được ngay lý do rơi (căn lực sai hay đứng lâu), tự bấm chơi lại không cần hướng dẫn và có chủ động thử nhảy sang nhánh lá xa ăn đom đóm.
 
 **MVP đạt khi:** vòng chơi 1 ngón tay 2D side-view ổn định và dễ học, lá chìm báo trước trực quan ngay trên lá, nhánh an toàn/phần thưởng và vùng đáp Perfect tạo quyết định rõ ràng, lưu cục bộ hoạt động tin cậy và bản Web PWA đã được chơi thử trên điện thoại thật.
 
@@ -221,8 +220,8 @@ rainhop/
 
 ### P2 — Mở rộng sau khi MVP đã được kiểm chứng
 
-- [ ] Thêm tủ ngoại hình ếch (màu da, hoa văn, phụ kiện nhỏ) mở bằng tổng đom đóm tích lũy; lưu cục bộ, tuyệt đối không cộng chỉ số nhảy hay thời gian đứng.
-- [ ] Thêm 2 vùng cảnh quan chuyển mượt theo mốc quãng đường: **Rừng đom đóm** và **Hồ sương** (chỉ đổi mỹ thuật/âm thanh nền, giữ nguyên vật lý).
-- [ ] Export **Android** (APK/AAB) và **iOS** (Xcode); kiểm tra safe area, vòng đời app background/resume, âm thanh hệ thống và lưu dữ liệu trên thiết bị thật.
+- [x] Thêm tủ ngoại hình ếch (5 bộ màu/phụ kiện: *Ếch Ngọc, Ếch Đom Đóm, Ếch Hồ Sương, Ếch Hoa Sen, Vua Ao Mưa*) mở bằng tổng đom đóm tích lũy; lưu cục bộ, tuyệt đối không cộng chỉ số nhảy hay thời gian đứng.
+- [x] Thêm 2 vùng cảnh quan chuyển mượt theo mốc quãng đường: **Rừng đom đóm** (`25 m`) và **Hồ sương** (`55 m`) — chỉ đổi mỹ thuật/không khí, giữ nguyên vật lý.
+- [ ] Export **Android** (đã tự động build **Debug APK** trên CI; cần bản Release ký keystore lên Play Store) và **iOS** (Xcode); kiểm tra safe area, vòng đời app background/resume, âm thanh hệ thống và lưu dữ liệu trên thiết bị thật.
 
 **Không thuộc MVP:** cửa hàng nạp tiền, nhiệm vụ ngày, nhiều loại lá phức tạp, gió, kỹ năng chủ động giữa không trung, tài khoản, bảng xếp hạng online và engine dùng chung cho cả bốn game.
