@@ -6,6 +6,7 @@ const BallisticsScript := preload("res://scripts/core/ballistics.gd")
 const LevelGeneratorScript := preload("res://scripts/core/level_generator.gd")
 const SaveManagerScript := preload("res://scripts/core/save_manager.gd")
 const CosmeticsCatalogScript := preload("res://scripts/core/cosmetics_catalog.gd")
+const BiomeCatalogScript := preload("res://scripts/core/biome_catalog.gd")
 const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
 
 var _failures: int = 0
@@ -20,6 +21,7 @@ func _init() -> void:
 	_test_pad_sinking_tiebreaker_and_firefly()
 	_test_level_generator_1000_segments()
 	_test_save_manager_resilience()
+	_test_biome_transitions()
 
 	if _failures > 0:
 		printerr("FAILED: %d assertion(s) failed." % _failures)
@@ -297,6 +299,21 @@ func _test_save_manager_resilience() -> void:
 	if FileAccess.file_exists(tmp_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
 
+
+func _test_biome_transitions() -> void:
+	_assert_true(
+		BiomeCatalogScript.get_biome_for_distance(0.0)["id"] == "rain_pond",
+		"Starts in rain_pond biome at 0m"
+	)
+	_assert_true(
+		BiomeCatalogScript.get_biome_for_distance(25.0)["id"] == "firefly_forest",
+		"Transitions to firefly_forest at 25m"
+	)
+	_assert_true(
+		BiomeCatalogScript.get_biome_for_distance(60.0)["id"] == "mist_lake",
+		"Transitions to mist_lake at 55m+"
+	)
+
 	# 1. Missing file falls back cleanly to defaults
 	var mgr = SaveManagerScript.new(tmp_path)
 	_assert_true(not mgr.load_data() and mgr.best_distance_m == 0.0, "Missing save file uses clean defaults")
@@ -342,3 +359,18 @@ func _test_save_manager_resilience() -> void:
 	)
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
+
+
+func _test_biome_transitions() -> void:
+	_assert_true(
+		BiomeCatalogScript.get_biome_for_distance(0.0)["id"] == "rain_pond",
+		"Starts in rain_pond biome at 0m"
+	)
+	_assert_true(
+		BiomeCatalogScript.get_biome_for_distance(25.0)["id"] == "firefly_forest",
+		"Transitions to firefly_forest at 25m"
+	)
+	_assert_true(
+		BiomeCatalogScript.get_biome_for_distance(60.0)["id"] == "mist_lake",
+		"Transitions to mist_lake at 55m+"
+	)
