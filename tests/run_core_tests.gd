@@ -299,21 +299,6 @@ func _test_save_manager_resilience() -> void:
 	if FileAccess.file_exists(tmp_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
 
-
-func _test_biome_transitions() -> void:
-	_assert_true(
-		BiomeCatalogScript.get_biome_for_distance(0.0)["id"] == "rain_pond",
-		"Starts in rain_pond biome at 0m"
-	)
-	_assert_true(
-		BiomeCatalogScript.get_biome_for_distance(25.0)["id"] == "firefly_forest",
-		"Transitions to firefly_forest at 25m"
-	)
-	_assert_true(
-		BiomeCatalogScript.get_biome_for_distance(60.0)["id"] == "mist_lake",
-		"Transitions to mist_lake at 55m+"
-	)
-
 	# 1. Missing file falls back cleanly to defaults
 	var mgr = SaveManagerScript.new(tmp_path)
 	_assert_true(not mgr.load_data() and mgr.best_distance_m == 0.0, "Missing save file uses clean defaults")
