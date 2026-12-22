@@ -4,10 +4,12 @@ const RainhopStateScript := preload("res://scripts/core/game_state.gd")
 const BallisticsScript := preload("res://scripts/core/ballistics.gd")
 const SaveManagerScript := preload("res://scripts/core/save_manager.gd")
 const AudioManagerScript := preload("res://scripts/core/audio_manager.gd")
+const CosmeticsCatalogScript := preload("res://scripts/core/cosmetics_catalog.gd")
 const GameWorldScene := preload("res://scenes/world/game_world.tscn")
 const HUDScene := preload("res://scenes/ui/hud.tscn")
 const GameOverScene := preload("res://scenes/ui/game_over.tscn")
 const PauseToastScene := preload("res://scenes/ui/pause_toast.tscn")
+const WardrobeScene := preload("res://scenes/ui/wardrobe_modal.tscn")
 
 var save_mgr = SaveManagerScript.new()
 var audio_mgr: Node
@@ -15,6 +17,7 @@ var world: Node2D
 var hud: CanvasLayer
 var game_over: CanvasLayer
 var pause_toast: CanvasLayer
+var wardrobe: CanvasLayer
 
 
 func _ready() -> void:
@@ -28,6 +31,7 @@ func _ready() -> void:
 	world = GameWorldScene.instantiate()
 	add_child(world)
 	world.set_reduced_motion(save_mgr.reduced_motion)
+	world.apply_frog_skin(CosmeticsCatalogScript.get_skin_by_id(save_mgr.equipped_skin))
 
 	hud = HUDScene.instantiate()
 	add_child(hud)
@@ -35,13 +39,16 @@ func _ready() -> void:
 	hud.set_mute_state(save_mgr.muted)
 	hud.set_reduced_motion_state(save_mgr.reduced_motion)
 	hud.update_stats(0.0, save_mgr.best_distance_m, 0)
-	hud.set_ready_hints_visible(true, false)
+	hud.set_ready_hints_visible(true, true)
 
 	game_over = GameOverScene.instantiate()
 	add_child(game_over)
 
 	pause_toast = PauseToastScene.instantiate()
 	add_child(pause_toast)
+
+	wardrobe = WardrobeScene.instantiate()
+	add_child(wardrobe)
 
 	# Wire GameWorld -> Audio + UI
 	world.state_changed.connect(_on_world_state_changed)
@@ -55,8 +62,12 @@ func _ready() -> void:
 	# Wire UI -> Main
 	hud.mute_toggled.connect(_on_mute_toggled)
 	hud.reduced_motion_toggled.connect(_on_reduced_motion_toggled)
+	hud.wardrobe_requested.connect(_on_open_wardrobe)
 	game_over.replay_requested.connect(_on_replay_requested)
+	game_over.wardrobe_requested.connect(_on_open_wardrobe)
 	pause_toast.resume_requested.connect(_on_resume_requested)
+	wardrobe.skin_selected.connect(_on_skin_selected)
+	wardrobe.skin_unlocked.connect(_on_skin_unlocked)
 
 
 func _notification(what: int) -> void:
@@ -80,7 +91,7 @@ func _handle_focus_lost() -> void:
 
 func _on_world_state_changed(new_state: int) -> void:
 	if hud != null:
-		hud.set_ready_hints_visible(new_state == RainhopStateScript.GameState.READY, false)
+		hud.set_ready_hints_visible(new_state == RainhopStateScript.GameState.READY, true)
 
 
 func _on_stats_updated(distance_m: float, run_fireflies: int) -> void:
@@ -126,7 +137,7 @@ func _on_run_ended(loss_reason: int, distance_m: float, run_fireflies: int) -> v
 		run_fireflies,
 		save_mgr.total_fireflies,
 		save_mgr.storage_available,
-		false
+		true
 	)
 
 
@@ -156,3 +167,23 @@ func _on_replay_requested() -> void:
 func _on_resume_requested() -> void:
 	pause_toast.visible = false
 	world.resume_world()
+
+
+func _on_open_wardrobe() -> void:
+	audio_mgr.unlock_audio()
+	world.cancel_active_drag()
+	wardrobe.open_wardrobe(save_mgr.total_fireflies, save_mgr.unlocked_skins, save_mgr.equipped_skin)
+
+
+func _on_skin_selected(skin_id: String) -> void:
+	if save_mgr.equip_skin(skin_id):
+		world.apply_frog_skin(CosmeticsCatalogScript.get_skin_by_id(skin_id))
+		audio_mgr.play_sfx("land_normal", -6.0, 1.15)
+		wardrobe.refresh(save_mgr.total_fireflies, save_mgr.unlocked_skins, save_mgr.equipped_skin)
+
+
+func _on_skin_unlocked(skin_id: String, cost: int) -> void:
+	if save_mgr.unlock_skin(skin_id, cost):
+		world.apply_frog_skin(CosmeticsCatalogScript.get_skin_by_id(skin_id))
+		audio_mgr.play_sfx("firefly_pickup", -3.0, 1.0)
+		wardrobe.refresh(save_mgr.total_fireflies, save_mgr.unlocked_skins, save_mgr.equipped_skin)

@@ -5,6 +5,7 @@ const RainhopStateScript := preload("res://scripts/core/game_state.gd")
 const BallisticsScript := preload("res://scripts/core/ballistics.gd")
 const LevelGeneratorScript := preload("res://scripts/core/level_generator.gd")
 const SaveManagerScript := preload("res://scripts/core/save_manager.gd")
+const CosmeticsCatalogScript := preload("res://scripts/core/cosmetics_catalog.gd")
 const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
 
 var _failures: int = 0
@@ -323,7 +324,13 @@ func _test_save_manager_resilience() -> void:
 		"Reload from disk restores record, fireflies, and settings"
 	)
 
-	# 4. Corrupted JSON falls back cleanly without crashing
+	# 4. Cosmetics unlock & equip persistence
+	mgr2.record_run_result(10.0, 10) # total now 18
+	_assert_true(not mgr2.unlock_skin("crown", 60), "Cannot unlock skin costing more than balance")
+	_assert_true(mgr2.unlock_skin("amber", 12) and mgr2.total_fireflies == 6 and mgr2.equipped_skin == "amber", "Unlocking affordable skin deducts fireflies and equips it")
+	_assert_true(CosmeticsCatalogScript.get_skin_by_id("amber")["id"] == "amber", "Catalog returns unlocked skin palette")
+
+	# 5. Corrupted JSON falls back cleanly without crashing
 	var bad_file := FileAccess.open(tmp_path, FileAccess.WRITE)
 	if bad_file != null:
 		bad_file.store_string("{corrupt json!!!")
