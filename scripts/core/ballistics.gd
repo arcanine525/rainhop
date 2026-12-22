@@ -155,6 +155,6 @@ static func can_reach_pad(
 				vel = next_vel
 				if pos.y > GameConfigScript.WATER_Y + 40.0 or pos.x > to_x + to_width:
 					break
-			power += 0.06
-		angle += 4.0
+			power += 0.03
+		angle += 3.0
 	return {"reachable": false}
