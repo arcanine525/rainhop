@@ -1,8 +1,11 @@
 class_name LilyPad
 extends Node2D
 
+signal danger_pulse()
+
 const GameConfigScript := preload("res://scripts/core/game_config.gd")
 const BallisticsScript := preload("res://scripts/core/ballistics.gd")
+const FireflyScene := preload("res://scenes/entities/firefly_pickup.tscn")
 
 const COLOR_STEM := Color("#4da374")
 const COLOR_STEM_RISKY := Color("#2f7d6d")
@@ -18,6 +21,7 @@ var is_risky_branch: bool = false
 var perfect_awarded: bool = false
 var has_firefly: bool = false
 var firefly_collected: bool = false
+var reduced_motion: bool = false
 
 var sink_duration: float = GameConfigScript.SINK_DURATION_BASE
 var sink_elapsed: float = 0.0
@@ -27,6 +31,20 @@ var is_sunk: bool = false
 var _bounce_offset: float = 0.0
 var _bounce_vel: float = 0.0
 var _tilt_angle: float = 0.0
+var _danger_pulse_timer: float = 0.0
+var _last_stage: int = 0
+var _firefly_node: Node2D = null
+
+
+func _ready() -> void:
+	_ensure_firefly_node()
+
+
+func _ensure_firefly_node() -> void:
+	if _firefly_node == null:
+		_firefly_node = FireflyScene.instantiate()
+		_firefly_node.position = Vector2(0.0, -38.0)
+		add_child(_firefly_node)
 
 
 func setup(
@@ -38,6 +56,7 @@ func setup(
 	duration: float = GameConfigScript.SINK_DURATION_BASE,
 	with_firefly: bool = false
 ) -> void:
+	_ensure_firefly_node()
 	pad_id = id
 	base_position = pos
 	position = pos
@@ -54,11 +73,37 @@ func setup(
 	_bounce_offset = 0.0
 	_bounce_vel = 0.0
 	_tilt_angle = 0.0
+	_danger_pulse_timer = 0.0
+	_last_stage = 0
+	visible = true
+
+	if has_firefly:
+		_firefly_node.reduced_motion = reduced_motion
+		_firefly_node.reset_pickup(float(id) * 0.9)
+	else:
+		_firefly_node.visible = false
+		_firefly_node.collected = true
+
 	queue_redraw()
 
 
+func set_reduced_motion(enabled: bool) -> void:
+	reduced_motion = enabled
+	if _firefly_node != null:
+		_firefly_node.reduced_motion = enabled
+
+
+func collect_firefly() -> int:
+	if not has_firefly or firefly_collected:
+		return 0
+	firefly_collected = true
+	if _firefly_node != null:
+		_firefly_node.collect()
+	return GameConfigScript.FIREFLIES_FAR_PAD_PICKUP
+
+
 func on_frog_landed(zone: int, hit_x: float) -> void:
-	_bounce_vel = 90.0 if zone != BallisticsScript.LandingZone.EDGE_SAVE else 135.0
+	_bounce_vel = 95.0 if zone != BallisticsScript.LandingZone.EDGE_SAVE else 145.0
 	if zone == BallisticsScript.LandingZone.EDGE_SAVE:
 		var side: float = 1.0 if hit_x >= position.x else -1.0
 		_tilt_angle = side * 0.14
@@ -75,7 +120,6 @@ func on_frog_departed() -> void:
 
 
 func step_pad(dt: float) -> bool:
-	# Damped vertical bounce on landing/departure
 	if absf(_bounce_offset) > 0.05 or absf(_bounce_vel) > 0.05:
 		var spring_k := 160.0
 		var damping := 14.0
@@ -89,20 +133,36 @@ func step_pad(dt: float) -> bool:
 	_tilt_angle = lerpf(_tilt_angle, 0.0, minf(dt * 5.0, 1.0))
 
 	var sink_drop := 0.0
+	var shake_x := 0.0
 	if is_sinking and not is_sunk:
 		sink_elapsed += dt
 		var progress: float = get_sink_progress()
 		if progress >= GameConfigScript.WARN_PHASE_2_RATIO:
 			var sub: float = (progress - GameConfigScript.WARN_PHASE_2_RATIO) / (1.0 - GameConfigScript.WARN_PHASE_2_RATIO)
-			sink_drop = sub * 26.0
+			sink_drop = sub * 28.0
+
+		var stage: int = get_sink_stage()
+		if stage == 3:
+			if not reduced_motion:
+				shake_x = sin(sink_elapsed * 42.0) * 2.5
+			if _last_stage < 3:
+				_danger_pulse_timer = 0.0
+				danger_pulse.emit()
+			else:
+				_danger_pulse_timer += dt
+				if _danger_pulse_timer >= 0.32:
+					_danger_pulse_timer = 0.0
+					danger_pulse.emit()
+		_last_stage = stage
+
 		if sink_elapsed >= sink_duration:
 			sink_elapsed = sink_duration
 			is_sunk = true
-			position.y = base_position.y + 30.0
+			position = Vector2(base_position.x, base_position.y + 32.0)
 			queue_redraw()
 			return true
 
-	position.y = base_position.y + _bounce_offset + sink_drop
+	position = Vector2(base_position.x + shake_x, base_position.y + _bounce_offset + sink_drop)
 	queue_redraw()
 	return false
 

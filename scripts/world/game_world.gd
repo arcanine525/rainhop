@@ -3,12 +3,16 @@ extends Node2D
 
 signal state_changed(game_state: int)
 signal stats_updated(distance_m: float, run_fireflies: int)
-signal landed_feedback(zone: int, firefly_delta: int, world_pos: Vector2)
+signal aim_started()
+signal jump_launched(power_ratio: float)
+signal sink_warning()
+signal landed_feedback(zone: int, perfect_bonus: int, pickup_bonus: int, world_pos: Vector2)
 signal run_ended(loss_reason: int, distance_m: float, run_fireflies: int)
 
 const GameConfigScript := preload("res://scripts/core/game_config.gd")
 const RainhopStateScript := preload("res://scripts/core/game_state.gd")
 const BallisticsScript := preload("res://scripts/core/ballistics.gd")
+const LevelGeneratorScript := preload("res://scripts/core/level_generator.gd")
 const FrogScene := preload("res://scenes/entities/frog.tscn")
 const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
 
@@ -18,8 +22,14 @@ const COLOR_WATER_LINE := Color("#9adbc8", 0.35)
 const COLOR_DOT := Color("#ffe9a8")
 const COLOR_DRAG := Color("#9adbc8")
 
+const CAMERA_LEAD_X := 140.0 # Keeps frog ~24% from left on 540px portrait width
+const SPAWN_AHEAD_PX := 1150.0
+const RECYCLE_BEHIND_PX := 820.0
+
 var state = RainhopStateScript.new()
+var generator = LevelGeneratorScript.new()
 var frog: Node2D
+var camera: Camera2D
 var pads: Array = []
 var current_pad: Node2D = null
 
@@ -27,14 +37,18 @@ var start_x: float = 140.0
 var max_reached_x: float = 140.0
 var run_fireflies: int = 0
 var hud_top_block_y: float = 96.0
+var reduced_motion: bool = false
 
+var _pad_pool: Array = []
 var _active_pointer_id: int = -2 # -2 none, -1 mouse, >=0 touch index
 var _drag_start_screen: Vector2 = Vector2.ZERO
 var _drag_current_screen: Vector2 = Vector2.ZERO
 var _pending_launch_vel: Vector2 = Vector2.ZERO
+var _pending_launch_power: float = 0.0
 var _has_pending_launch: bool = false
 var _preview_points: PackedVector2Array = PackedVector2Array()
 var _pads_container: Node2D
+var _camera_target_x: float = 280.0
 
 
 func _ready() -> void:
@@ -46,18 +60,33 @@ func _ready() -> void:
 	frog = FrogScene.instantiate()
 	add_child(frog)
 
+	camera = Camera2D.new()
+	camera.name = "GameCamera"
+	camera.position = Vector2(start_x + CAMERA_LEAD_X, GameConfigScript.VIEWPORT_HEIGHT * 0.5)
+	camera.enabled = true
+	add_child(camera)
+
 	reset_run()
 
 
-func reset_run() -> void:
+func set_reduced_motion(enabled: bool) -> void:
+	reduced_motion = enabled
+	for pad in pads:
+		if is_instance_valid(pad):
+			pad.set_reduced_motion(enabled)
+
+
+func reset_run(seed_value: int = 0) -> void:
 	state.reset()
 	_clear_drag()
 	_has_pending_launch = false
 	_pending_launch_vel = Vector2.ZERO
+	_pending_launch_power = 0.0
 
+	# Recycle all active pads into pool (zero object growth across runs)
 	for pad in pads:
 		if is_instance_valid(pad):
-			pad.queue_free()
+			_recycle_pad_node(pad)
 	pads.clear()
 	current_pad = null
 
@@ -65,30 +94,69 @@ func reset_run() -> void:
 	max_reached_x = start_x
 	run_fireflies = 0
 
-	_spawn_initial_pads()
-	current_pad = pads[0]
-	frog.reset_on_pad(Vector2(current_pad.position.x, current_pad.get_surface_y()))
+	var start_spec: Dictionary = generator.reset(seed_value, Vector2(start_x, 560.0))
+	var pad0: Node2D = _acquire_pad(start_spec)
+	pads.append(pad0)
+	current_pad = pad0
+	frog.reset_on_pad(Vector2(pad0.position.x, pad0.get_surface_y()))
+
+	_camera_target_x = start_x + CAMERA_LEAD_X
+	camera.position = Vector2(_camera_target_x, GameConfigScript.VIEWPORT_HEIGHT * 0.5)
+	_ensure_pads_ahead()
 
 	state_changed.emit(state.game_state)
 	stats_updated.emit(0.0, 0)
 	queue_redraw()
 
 
-func _spawn_initial_pads() -> void:
-	# Starter test track for P0.2 (replaced with procedural LevelGenerator in P0.3)
-	var specs := [
-		{"x": 140.0, "y": 560.0, "w": GameConfigScript.PAD_WIDTH_START, "safe": true, "risky": false},
-		{"x": 340.0, "y": 520.0, "w": GameConfigScript.PAD_WIDTH_SAFE, "safe": false, "risky": false},
-		{"x": 540.0, "y": 480.0, "w": GameConfigScript.PAD_WIDTH_SAFE, "safe": false, "risky": false},
-		{"x": 760.0, "y": 530.0, "w": GameConfigScript.PAD_WIDTH_RISKY, "safe": false, "risky": true},
-		{"x": 960.0, "y": 470.0, "w": GameConfigScript.PAD_WIDTH_SAFE, "safe": false, "risky": false},
-	]
-	for i in range(specs.size()):
-		var s: Dictionary = specs[i]
-		var pad := LilyPadScene.instantiate()
+func _acquire_pad(spec: Dictionary) -> Node2D:
+	var pad: Node2D
+	if not _pad_pool.is_empty():
+		pad = _pad_pool.pop_back()
+	else:
+		pad = LilyPadScene.instantiate()
+		pad.danger_pulse.connect(_on_pad_danger_pulse)
 		_pads_container.add_child(pad)
-		pad.setup(i, Vector2(s["x"], s["y"]), s["w"], s["safe"], s["risky"])
-		pads.append(pad)
+
+	pad.set_reduced_motion(reduced_motion)
+	pad.setup(
+		spec["id"],
+		spec["pos"],
+		spec["width"],
+		spec["is_safe_start"],
+		spec["is_risky_branch"],
+		spec["sink_duration"],
+		spec["has_firefly"]
+	)
+	return pad
+
+
+func _recycle_pad_node(pad: Node2D) -> void:
+	pad.visible = false
+	pad.is_sinking = false
+	pad.is_sunk = true
+	_pad_pool.append(pad)
+
+
+func _ensure_pads_ahead() -> void:
+	var target_x: float = camera.position.x + SPAWN_AHEAD_PX
+	while generator.get_anchor_x() < target_x:
+		var seg: Array = generator.generate_next_segment()
+		for spec in seg:
+			pads.append(_acquire_pad(spec))
+
+
+func _cleanup_pads_behind() -> void:
+	var cutoff_x: float = camera.position.x - RECYCLE_BEHIND_PX
+	var kept: Array = []
+	for pad in pads:
+		if not is_instance_valid(pad):
+			continue
+		if pad != current_pad and pad.position.x + pad.pad_width < cutoff_x:
+			_recycle_pad_node(pad)
+		else:
+			kept.append(pad)
+	pads = kept
 
 
 func cancel_active_drag() -> void:
@@ -118,6 +186,14 @@ func get_distance_meters() -> float:
 	return maxf(0.0, (max_reached_x - start_x) / GameConfigScript.PIXELS_PER_METER)
 
 
+func get_active_pad_count() -> int:
+	return pads.size()
+
+
+func get_pooled_pad_count() -> int:
+	return _pad_pool.size()
+
+
 func _clear_drag() -> void:
 	_active_pointer_id = -2
 	_drag_start_screen = Vector2.ZERO
@@ -142,7 +218,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_touch(event: InputEventScreenTouch) -> void:
 	if event.pressed:
 		if _active_pointer_id != -2:
-			return # Ignore 2nd+ finger completely
+			return
 		if event.position.y < hud_top_block_y:
 			return
 		if not state.begin_aim():
@@ -150,6 +226,7 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 		_active_pointer_id = event.index
 		_drag_start_screen = event.position
 		_drag_current_screen = event.position
+		aim_started.emit()
 		_update_aim_preview()
 	else:
 		if event.index != _active_pointer_id:
@@ -180,6 +257,7 @@ func _handle_mouse_button(event: InputEventMouseButton) -> void:
 		_active_pointer_id = -1
 		_drag_start_screen = event.position
 		_drag_current_screen = event.position
+		aim_started.emit()
 		_update_aim_preview()
 	else:
 		if _active_pointer_id != -1:
@@ -210,6 +288,7 @@ func _update_aim_preview() -> void:
 func _commit_drag_release(release_pos: Vector2) -> void:
 	var drag_vec: Vector2 = release_pos - _drag_start_screen
 	var vel: Vector2 = BallisticsScript.drag_to_velocity(drag_vec)
+	var power: float = BallisticsScript.drag_to_power_ratio(drag_vec)
 	_clear_drag()
 	if vel.length_squared() <= 0.001:
 		state.cancel_aim()
@@ -217,25 +296,32 @@ func _commit_drag_release(release_pos: Vector2) -> void:
 		queue_redraw()
 		return
 	_pending_launch_vel = vel
+	_pending_launch_power = power
 	_has_pending_launch = true
 	queue_redraw()
+
+
+func _on_pad_danger_pulse() -> void:
+	if state.game_state == RainhopStateScript.GameState.PLAYING:
+		sink_warning.emit()
 
 
 func _physics_process(delta: float) -> void:
 	if state.game_state == RainhopStateScript.GameState.PAUSED or state.game_state == RainhopStateScript.GameState.GAME_OVER:
 		return
 
-	# Tie-breaker: process queued launch BEFORE checking same-tick pad sink
+	# Tie-breaker: queued launch always wins over same-tick pad sink
 	if _has_pending_launch:
 		_has_pending_launch = false
 		if state.launch():
 			if current_pad != null:
 				current_pad.on_frog_departed()
 			frog.launch(_pending_launch_vel)
+			jump_launched.emit(_pending_launch_power)
 			state_changed.emit(state.game_state)
 		_pending_launch_vel = Vector2.ZERO
+		_pending_launch_power = 0.0
 
-	# Update pads
 	var current_pad_just_sunk := false
 	for pad in pads:
 		if is_instance_valid(pad):
@@ -246,10 +332,13 @@ func _physics_process(delta: float) -> void:
 	if state.frog_state == RainhopStateScript.FrogState.AIRBORNE:
 		var prev_pos: Vector2 = frog.position
 		var next_pos: Vector2 = frog.step_flight(GameConfigScript.FIXED_DT)
+
+		# Follow frog smoothly forward during flight
+		_camera_target_x = maxf(_camera_target_x, next_pos.x + CAMERA_LEAD_X)
+
 		var best_pad: Node2D = null
 		var best_res: Dictionary = {}
 		var best_alpha: float = 2.0
-
 		for pad in pads:
 			if not is_instance_valid(pad) or pad.is_sunk:
 				continue
@@ -273,7 +362,6 @@ func _physics_process(delta: float) -> void:
 				state_changed.emit(state.game_state)
 				run_ended.emit(state.loss_reason, get_distance_meters(), run_fireflies)
 	else:
-		# Frog perched or aiming on current pad: follow pad vertical motion
 		if current_pad != null and is_instance_valid(current_pad):
 			frog.position.y = current_pad.get_surface_y()
 			frog.step_idle(delta)
@@ -285,6 +373,13 @@ func _physics_process(delta: float) -> void:
 					frog.on_splash()
 					state_changed.emit(state.game_state)
 					run_ended.emit(state.loss_reason, get_distance_meters(), run_fireflies)
+
+	# Smooth horizontal camera follow + streaming pads ahead / recycling behind
+	camera.position.x = lerpf(camera.position.x, _camera_target_x, minf(delta * 6.5, 1.0))
+	camera.position.y = GameConfigScript.VIEWPORT_HEIGHT * 0.5
+	_ensure_pads_ahead()
+	_cleanup_pads_behind()
+	queue_redraw()
 
 
 func _resolve_landing(pad: Node2D, res: Dictionary) -> void:
@@ -299,31 +394,38 @@ func _resolve_landing(pad: Node2D, res: Dictionary) -> void:
 	frog.on_landed(anchor_pos, zone == BallisticsScript.LandingZone.EDGE_SAVE)
 	pad.on_frog_landed(zone, hit_x)
 
+	# Frame next pads ahead before player starts aiming
+	_camera_target_x = maxf(_camera_target_x, pad.position.x + CAMERA_LEAD_X)
+
+	# Monotonic distance tracking (never increases when hopping backward)
 	if pad.position.x > max_reached_x:
 		max_reached_x = pad.position.x
 
-	var firefly_delta: int = 0
+	var perfect_bonus: int = 0
 	if zone == BallisticsScript.LandingZone.PERFECT and not pad.perfect_awarded and not pad.is_safe_start:
 		pad.perfect_awarded = true
-		firefly_delta += GameConfigScript.FIREFLIES_PERFECT_BONUS
+		perfect_bonus = GameConfigScript.FIREFLIES_PERFECT_BONUS
 
-	if firefly_delta > 0:
-		run_fireflies += firefly_delta
+	var pickup_bonus: int = pad.collect_firefly()
+	var total_bonus: int = perfect_bonus + pickup_bonus
+	if total_bonus > 0:
+		run_fireflies += total_bonus
 
 	stats_updated.emit(get_distance_meters(), run_fireflies)
-	landed_feedback.emit(zone, firefly_delta, anchor_pos)
+	landed_feedback.emit(zone, perfect_bonus, pickup_bonus, anchor_pos)
 
 
 func _draw() -> void:
-	var w: float = GameConfigScript.VIEWPORT_WIDTH
-	var h: float = GameConfigScript.VIEWPORT_HEIGHT
+	var cam_left: float = camera.position.x - 900.0
+	var span_w: float = 1800.0
 	var water_y: float = GameConfigScript.WATER_Y
+	var h: float = GameConfigScript.VIEWPORT_HEIGHT
 
-	draw_rect(Rect2(-200.0, 0.0, 3000.0, water_y), COLOR_SKY)
-	draw_rect(Rect2(-200.0, water_y, 3000.0, h - water_y + 200.0), COLOR_WATER)
-	draw_line(Vector2(-200.0, water_y), Vector2(2800.0, water_y), COLOR_WATER_LINE, 2.0)
+	draw_rect(Rect2(cam_left, -200.0, span_w, water_y + 200.0), COLOR_SKY)
+	draw_rect(Rect2(cam_left, water_y, span_w, h - water_y + 400.0), COLOR_WATER)
+	draw_line(Vector2(cam_left, water_y), Vector2(cam_left + span_w, water_y), COLOR_WATER_LINE, 2.0)
 
-	# Draw short trajectory preview dots
+	# Short trajectory preview dots (~30% initial arc)
 	var count: int = _preview_points.size()
 	for i in range(count):
 		var t: float = float(i) / maxf(float(count - 1), 1.0)
@@ -331,7 +433,7 @@ func _draw() -> void:
 		var alpha: float = lerpf(0.95, 0.28, t)
 		draw_circle(_preview_points[i], radius, Color(COLOR_DOT.r, COLOR_DOT.g, COLOR_DOT.b, alpha))
 
-	# Draw pull-back drag guide
+	# Pull-back drag guide
 	if _active_pointer_id != -2:
 		var start_world: Vector2 = get_canvas_transform().affine_inverse() * _drag_start_screen
 		var curr_world: Vector2 = get_canvas_transform().affine_inverse() * _drag_current_screen
