@@ -74,25 +74,28 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Import project resources
+        run: godot --headless --path . --import
+
       - name: Generate Android Debug Keystore & Godot Editor Settings
         run: |
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          keytool -keyalg RSA -genkeypair \
+          keytool -keyalg RSA -keysize 2048 -genkeypair \
             -alias androiddebugkey \
             -keypass android \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
             -dname "CN=Android Debug,O=Android,C=US" \
-            -validity 9999 \
-            -deststoretype pkcs12
+            -validity 9999
 
           SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "Using ANDROID_HOME=$SDK_PATH"
           echo "Using JAVA_HOME=$JAVA_HOME"
+          ls -la "$SDK_PATH/build-tools"
 
           for cfg in "$HOME/.config/godot/editor_settings-4.3.tres" "$HOME/.config/godot/editor_settings-4.tres"; do
             printf '%s\n' \
-              '[godot_resource type="EditorSettings" format=3]' \
+              '[gd_resource type="EditorSettings" format=3]' \
               '' \
               '[resource]' \
               "export/android/android_sdk_path = \"$SDK_PATH\"" \
@@ -103,13 +106,10 @@ jobs:
               > "$cfg"
           done
 
-      - name: Import project resources
-        run: godot --headless --path . --import
-
       - name: Export Android Debug APK
         run: |
           mkdir -p build/android
-          godot --headless --path . --export-debug "Android" build/android/rainhop-debug.apk
+          godot --headless --verbose --path . --export-debug "Android" build/android/rainhop-debug.apk
           ls -lh build/android/
           test -f build/android/rainhop-debug.apk
 
