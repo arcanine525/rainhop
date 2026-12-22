@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rainhop — Ếch Qua Mưa · Concept Board</title>
+<style>
+  :root{
+    --night-900:#071e21;
+    --night-800:#0b2b2e;
+    --night-700:#0f3a3d;
+    --jade-600:#2f7d6d;
+    --jade-500:#3f9a82;
+    --pad-500:#4da374;
+    --pad-300:#7fc98f;
+    --pad-100:#b9e6c3;
+    --water-300:#9adbc8;
+    --gold-400:#f5c451;
+    --gold-200:#ffe9a8;
+    --cream:#f2ead8;
+    --cream-dim:rgba(242,234,216,.62);
+    --cream-faint:rgba(242,234,216,.64);
+    --hairline:rgba(242,234,216,.16);
+    --danger:#e8896b;
+    --font-serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --space-1:4px; --space-2:8px; --space-3:16px; --space-4:24px;
+    --space-5:40px; --space-6:64px; --space-7:96px;
+    --radius-sm:6px; --radius-md:12px; --radius-lg:28px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{color-scheme:dark}
+  body{
+    background:
+      radial-gradient(1200px 700px at 78% -10%, rgba(63,154,130,.14), transparent 60%),
+      radial-gradient(900px 600px at 8% 110%, rgba(47,125,109,.12), transparent 60%),
+      var(--night-900);
+    color:var(--cream);
+    font-family:var(--font-serif);
+    line-height:1.55;
+    min-height:100vh;
+  }
+  .board{max-width:1120px;margin:0 auto;padding:var(--space-6) var(--space-4) var(--space-7)}
+
+  /* ---------- header ---------- */
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2) var(--space-4);
+    border-bottom:1px solid var(--hairline);padding-bottom:var(--space-4);margin-bottom:var(--space-6)}
+  .brand{font-family:var(--font-sans);font-weight:700;letter-spacing:.32em;font-size:15px;
+    text-transform:uppercase;color:var(--cream)}
+  .brand .hop{color:var(--gold-400)}
+  .brand-vi{font-style:italic;color:var(--cream-dim);font-size:15px}
+  .concept-label{margin-left:auto;font-family:var(--font-sans);font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--cream-faint)}
+  .tagline{width:100%;font-size:17px;font-style:italic;color:var(--cream-dim);margin-top:var(--space-2)}
+
+  /* ---------- layout: dominant mockup + margin notes ---------- */
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--space-6);align-items:start}
+  @media (max-width:900px){.stage{grid-template-columns:1fr}}
+
+  .phone-wrap{display:flex;flex-direction:column;align-items:center;gap:var(--space-3)}
+  .phone{
+    width:100%;max-width:430px;border-radius:var(--radius-lg);
+    border:1px solid rgba(242,234,216,.22);
+    background:linear-gradient(160deg,rgba(242,234,216,.05),rgba(242,234,216,0) 40%);
+    padding:10px;
+    box-shadow:0 30px 80px rgba(0,0,0,.55), 0 4px 18px rgba(0,0,0,.4);
+  }
+  .phone svg{display:block;width:100%;height:auto;border-radius:20px}
+  .phone-caption{font-family:var(--font-sans);font-size:11px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--cream-faint);text-align:center}
+
+  /* ---------- state buttons ---------- */
+  .states{display:flex;gap:var(--space-2);justify-content:center;flex-wrap:wrap;margin-top:var(--space-2)}
+  .states button{
+    font-family:var(--font-sans);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--cream-dim);background:transparent;border:1px solid var(--hairline);
+     border-radius:999px;padding:9px 18px;min-height:44px;cursor:pointer;
+    transition:color .15s ease,border-color .15s ease;
+  }
+  .states button:hover{color:var(--cream);border-color:rgba(242,234,216,.4)}
+  .states button:focus-visible{outline:2px solid var(--gold-400);outline-offset:2px}
+  .states button[aria-pressed="true"]{color:var(--night-900);background:var(--gold-400);border-color:var(--gold-400);font-weight:600}
+  @media (prefers-reduced-motion:reduce){.states button{transition:none}}
+
+  /* ---------- annotations ---------- */
+  .notes{display:flex;flex-direction:column;gap:var(--space-5)}
+  .note{border-top:1px solid var(--hairline);padding-top:var(--space-3)}
+  .note-num{font-family:var(--font-sans);font-size:11px;letter-spacing:.24em;color:var(--gold-400)}
+  .note h3{font-size:18px;font-weight:600;margin:var(--space-1) 0}
+  .note p{font-size:14.5px;color:var(--cream-dim)}
+  .note em{color:var(--cream)}
+
+  .legend{border-top:1px solid var(--hairline);padding-top:var(--space-3)}
+  .legend h3{font-family:var(--font-sans);font-size:11px;letter-spacing:.24em;text-transform:uppercase;
+    color:var(--cream-faint);margin-bottom:var(--space-3)}
+  .legend ul{list-style:none;display:flex;flex-direction:column;gap:var(--space-2)}
+  .legend li{display:flex;align-items:center;gap:var(--space-2);font-size:13.5px;color:var(--cream-dim)}
+  .sw{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.3)}
+
+  .type-sample{border-top:1px solid var(--hairline);padding-top:var(--space-3)}
+  .type-sample .t-serif{font-size:26px;line-height:1.2}
+  .type-sample .t-sans{font-family:var(--font-sans);font-size:12px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--cream-dim);margin-top:var(--space-2)}
+  .type-sample p{font-size:13px;color:var(--cream-faint);margin-top:var(--space-2)}
+
+  /* ---------- SVG state switching (deterministic, no animation) ---------- */
+  #g-aim,#g-flight,#g-danger{display:none}
+  .mock[data-state="flight"] #frog{display:none}
+  .mock[data-state="aim"]    #g-aim,
+  .mock[data-state="flight"] #g-flight,
+  .mock[data-state="danger"] #g-danger{display:block}
+
+  footer{margin-top:var(--space-7);border-top:1px solid var(--hairline);padding-top:var(--space-4);
+    font-size:13px;color:var(--cream-faint);font-style:italic}
+  footer .en{font-style:normal;font-family:var(--font-sans);font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;display:block;margin-top:var(--space-1)}
+</style>
+</head>
+<body>
+<div class="board">
+
+  <header>
+    <span class="brand">Rain<span class="hop">hop</span></span>
+    <span class="brand-vi">Ếch Qua Mưa</span>
+    <span class="concept-label">Concept 01 · Bản mẫu ý tưởng</span>
+    <p class="tagline">Kéo nhẹ, nhảy xa. Đừng để chiếc lá chìm dưới chân.</p>
+  </header>
+
+  <div class="stage">
+
+    <!-- ============ DOMINANT PHONE MOCKUP ============ -->
+    <div class="phone-wrap">
+      <div class="phone">
+        <svg class="mock" id="mock" data-state="aim" viewBox="0 0 390 780" role="img"
+             aria-label="Mô phỏng màn hình chơi Rainhop: ếch trên lá sen giữa ao đêm, đom đóm vàng, cung nhảy dự báo">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0a2a30"/>
+              <stop offset=".55" stop-color="#0e3a3d"/>
+              <stop offset="1" stop-color="#124546"/>
+            </linearGradient>
+            <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#155048"/>
+              <stop offset=".5" stop-color="#0f3f40"/>
+              <stop offset="1" stop-color="#0a2e31"/>
+            </linearGradient>
+            <radialGradient id="moonGlow" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#9adbc8" stop-opacity=".35"/>
+              <stop offset="1" stop-color="#9adbc8" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="padTop" cx=".38" cy=".3" r=".9">
+              <stop offset="0" stop-color="#8fd49b"/>
+              <stop offset=".55" stop-color="#5aab7c"/>
+              <stop offset="1" stop-color="#3c7f63"/>
+            </radialGradient>
+            <radialGradient id="padTopFar" cx=".38" cy=".3" r=".9">
+              <stop offset="0" stop-color="#6cb98a"/>
+              <stop offset="1" stop-color="#2f6b57"/>
+            </radialGradient>
+            <radialGradient id="padSink" cx=".4" cy=".35" r=".9">
+              <stop offset="0" stop-color="#4a8f6d"/>
+              <stop offset=".6" stop-color="#35684f"/>
+              <stop offset="1" stop-color="#27503f"/>
+            </radialGradient>
+            <radialGradient id="flyGlow" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#ffe9a8" stop-opacity=".9"/>
+              <stop offset=".35" stop-color="#f5c451" stop-opacity=".45"/>
+              <stop offset="1" stop-color="#f5c451" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="ripple" cx=".5" cy=".5" r=".5">
+              <stop offset=".55" stop-color="#9adbc8" stop-opacity="0"/>
+              <stop offset=".82" stop-color="#9adbc8" stop-opacity=".28"/>
+              <stop offset="1" stop-color="#9adbc8" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="frogBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#63b877"/>
+              <stop offset="1" stop-color="#3a7d55"/>
+            </linearGradient>
+            <linearGradient id="dragZone" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#071e21" stop-opacity="0"/>
+              <stop offset="1" stop-color="#071e21" stop-opacity=".55"/>
+            </linearGradient>
+          </defs>
+
+          <!-- ======== SKY ======== -->
+          <rect width="390" height="780" fill="url(#sky)"/>
+          <circle cx="318" cy="86" r="120" fill="url(#moonGlow)"/>
+          <circle cx="318" cy="86" r="26" fill="#cfeee2" opacity=".9"/>
+          <circle cx="310" cy="80" r="5" fill="#a8d8c6" opacity=".5"/>
+          <circle cx="326" cy="94" r="3.5" fill="#a8d8c6" opacity=".4"/>
+          <!-- faint stars -->
+          <g fill="#cfeee2">
+            <circle cx="52" cy="60" r="1.2" opacity=".5"/>
+            <circle cx="120" cy="38" r="1" opacity=".4"/>
+            <circle cx="205" cy="70" r="1.1" opacity=".45"/>
+            <circle cx="262" cy="34" r="1" opacity=".35"/>
+            <circle cx="88" cy="110" r="1" opacity=".3"/>
+            <circle cx="352" cy="150" r="1" opacity=".3"/>
+          </g>
+          <!-- distant reeds -->
+          <g stroke="#0a2e31" stroke-width="3" stroke-linecap="round" opacity=".85">
+            <path d="M18 300 C 16 250, 22 220, 14 196" fill="none"/>
+            <path d="M34 302 C 36 258, 30 236, 40 210" fill="none"/>
+            <path d="M362 300 C 360 252, 368 228, 358 200" fill="none"/>
+            <path d="M378 302 C 380 262, 372 240, 382 216" fill="none"/>
+          </g>
+          <g fill="#0a2e31" opacity=".85">
+            <ellipse cx="14" cy="192" rx="4" ry="12" transform="rotate(-14 14 192)"/>
+            <ellipse cx="40" cy="206" rx="4" ry="11" transform="rotate(10 40 206)"/>
+            <ellipse cx="358" cy="196" rx="4" ry="12" transform="rotate(12 358 196)"/>
+            <ellipse cx="382" cy="212" rx="4" ry="11" transform="rotate(-10 382 212)"/>
+          </g>
+
+          <!-- ======== WATER ======== -->
+          <rect y="298" width="390" height="482" fill="url(#water)"/>
+          <!-- horizon shimmer -->
+          <rect y="298" width="390" height="3" fill="#9adbc8" opacity=".22"/>
+          <!-- ambient ripples -->
+          <g fill="url(#ripple)">
+            <ellipse cx="90" cy="360" rx="52" ry="9"/>
+            <ellipse cx="300" cy="420" rx="66" ry="11"/>
+            <ellipse cx="150" cy="520" rx="80" ry="13"/>
+            <ellipse cx="330" cy="600" rx="58" ry="10"/>
+            <ellipse cx="70" cy="660" rx="70" ry="12"/>
+          </g>
+          <!-- rain streaks (light, sparse) -->
+          <g stroke="#9adbc8" stroke-width="1.4" stroke-linecap="round" opacity=".18">
+            <path d="M60 330 l-4 14"/><path d="M210 350 l-4 14"/><path d="M340 340 l-4 14"/>
+            <path d="M120 470 l-4 14"/><path d="M280 560 l-4 14"/><path d="M40 590 l-4 14"/>
+          </g>
+
+          <!-- ======== LILY PADS (far → near, dimensional) ======== -->
+          <!-- far small pads -->
+          <g>
+            <ellipse cx="70" cy="352" rx="30" ry="9" fill="#0d383a" opacity=".6"/>
+            <path d="M40 350 a30 9 0 1 1 60 0 l-14 2 a16 5 0 1 0 -32 0 z" fill="url(#padTopFar)"/>
+            <ellipse cx="70" cy="349" rx="26" ry="6.5" fill="#79bd8d" opacity=".35"/>
+          </g>
+          <g>
+            <ellipse cx="330" cy="380" rx="26" ry="8" fill="#0d383a" opacity=".6"/>
+            <path d="M304 378 a26 8 0 1 1 52 0 l-12 2 a14 4.5 0 1 0 -28 0 z" fill="url(#padTopFar)"/>
+          </g>
+          <!-- mid pads -->
+          <g>
+            <ellipse cx="300" cy="470" rx="44" ry="14" fill="#0b3134" opacity=".7"/>
+            <path d="M256 466 a44 14 0 1 1 88 0 l-20 3 a24 8 0 1 0 -48 0 z" fill="url(#padTop)"/>
+            <ellipse cx="300" cy="464" rx="38" ry="10" fill="#9adbc8" opacity=".14"/>
+            <g stroke="#2f6b57" stroke-width="1.2" opacity=".7">
+              <path d="M300 466 L 268 460" fill="none"/><path d="M300 466 L 332 460" fill="none"/>
+              <path d="M300 466 L 284 456" fill="none"/><path d="M300 466 L 316 456" fill="none"/>
+            </g>
+            <!-- firefly reward on far pad -->
+            <circle cx="300" cy="440" r="16" fill="url(#flyGlow)"/>
+            <circle cx="300" cy="440" r="3" fill="#ffe9a8"/>
+          </g>
+          <g>
+            <ellipse cx="96" cy="560" rx="50" ry="16" fill="#0b3134" opacity=".7"/>
+            <path d="M46 556 a50 16 0 1 1 100 0 l-22 3.5 a28 9 0 1 0 -56 0 z" fill="url(#padTop)"/>
+            <ellipse cx="96" cy="554" rx="43" ry="11.5" fill="#9adbc8" opacity=".14"/>
+            <g stroke="#2f6b57" stroke-width="1.2" opacity=".7">
+              <path d="M96 556 L 60 549" fill="none"/><path d="M96 556 L 132 549" fill="none"/>
+              <path d="M96 556 L 78 545" fill="none"/><path d="M96 556 L 114 545" fill="none"/>
+            </g>
+            <!-- small white lotus on this pad -->
+            <g transform="translate(120 548)">
+              <ellipse cx="0" cy="0" rx="7" ry="5" fill="#f2ead8"/>
+              <ellipse cx="-4" cy="-2" rx="4.5" ry="3.4" fill="#e6dcc4" transform="rotate(-30)"/>
+              <ellipse cx="4" cy="-2" rx="4.5" ry="3.4" fill="#e6dcc4" transform="rotate(30)"/>
+              <circle cx="0" cy="-1.5" r="1.6" fill="#f5c451"/>
+            </g>
+          </g>
+
+          <!-- ======== HERO PAD (frog's current pad, center-low) ======== -->
+          <g id="hero-pad">
+            <ellipse cx="195" cy="648" rx="72" ry="23" fill="#08282b" opacity=".8"/>
+            <path d="M123 642 a72 23 0 1 1 144 0 l-30 4.5 a42 13 0 1 0 -84 0 z" fill="url(#padTop)"/>
+            <ellipse cx="195" cy="640" rx="62" ry="16.5" fill="#9adbc8" opacity=".16"/>
+            <g stroke="#2f6b57" stroke-width="1.4" opacity=".75">
+              <path d="M195 644 L 152 636" fill="none"/><path d="M195 644 L 238 636" fill="none"/>
+              <path d="M195 644 L 172 630" fill="none"/><path d="M195 644 L 218 630" fill="none"/>
+              <path d="M195 644 L 195 628" fill="none"/>
+            </g>
+            <!-- water lapping the rim -->
+            <path d="M126 646 q 18 5 36 2 q 20 -3 40 1 q 22 4 44 0 q 16 -3 30 -1"
+                  stroke="#9adbc8" stroke-width="2" fill="none" opacity=".35" stroke-linecap="round"/>
+          </g>
+
+          <!-- ======== FROG (sitting, on hero pad) ======== -->
+          <g id="frog">
+            <!-- back leg -->
+            <path d="M168 640 q -14 8 -10 18 q 3 7 12 5 q 8 -2 8 -10" fill="#3a7d55"/>
+            <path d="M158 660 q -6 4 -12 3" stroke="#2f6b57" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <!-- body -->
+            <ellipse cx="196" cy="622" rx="30" ry="24" fill="url(#frogBody)"/>
+            <!-- belly -->
+            <ellipse cx="199" cy="630" rx="19" ry="14" fill="#cde8c2" opacity=".9"/>
+            <!-- spots -->
+            <g fill="#2f6b57" opacity=".55">
+              <circle cx="182" cy="610" r="3"/><circle cx="212" cy="606" r="2.4"/>
+              <circle cx="176" cy="622" r="2"/><circle cx="216" cy="618" r="2.2"/>
+            </g>
+            <!-- front legs -->
+            <path d="M182 640 q -4 8 2 12 q 5 3 10 0" stroke="#3a7d55" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <path d="M210 640 q 4 8 -2 12 q -5 3 -10 0" stroke="#3a7d55" stroke-width="5" fill="none" stroke-linecap="round"/>
+            <!-- head bumps + eyes -->
+            <circle cx="184" cy="598" r="10" fill="url(#frogBody)"/>
+            <circle cx="210" cy="598" r="10" fill="url(#frogBody)"/>
+            <circle cx="184" cy="597" r="7.5" fill="#f7f3e2"/>
+            <circle cx="210" cy="597" r="7.5" fill="#f7f3e2"/>
+            <circle cx="186" cy="598" r="4" fill="#12312f"/>
+            <circle cx="208" cy="598" r="4" fill="#12312f"/>
+            <circle cx="187.5" cy="596" r="1.4" fill="#fff"/>
+            <circle cx="209.5" cy="596" r="1.4" fill="#fff"/>
+            <!-- mouth + cheeks -->
+            <path d="M188 610 q 9 6 18 0" stroke="#2f6b57" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <circle cx="178" cy="608" r="3" fill="#e8896b" opacity=".35"/>
+            <circle cx="216" cy="608" r="3" fill="#e8896b" opacity=".35"/>
+          </g>
+
+          <!-- ======== FIREFLIES (ambient) ======== -->
+          <g>
+            <circle cx="120" cy="300" r="14" fill="url(#flyGlow)"/><circle cx="120" cy="300" r="2.6" fill="#ffe9a8"/>
+            <circle cx="250" cy="270" r="12" fill="url(#flyGlow)"/><circle cx="250" cy="270" r="2.2" fill="#ffe9a8"/>
+            <circle cx="60" cy="450" r="13" fill="url(#flyGlow)"/><circle cx="60" cy="450" r="2.4" fill="#ffe9a8"/>
+            <circle cx="345" cy="520" r="14" fill="url(#flyGlow)"/><circle cx="345" cy="520" r="2.6" fill="#ffe9a8"/>
+            <circle cx="160" cy="500" r="10" fill="url(#flyGlow)"/><circle cx="160" cy="500" r="2" fill="#ffe9a8"/>
+            <circle cx="230" cy="590" r="12" fill="url(#flyGlow)"/><circle cx="230" cy="590" r="2.2" fill="#ffe9a8"/>
+          </g>
+
+          <!-- ======== HUD ======== -->
+          <g font-family="-apple-system,'Segoe UI',Roboto,sans-serif">
+            <text x="24" y="42" fill="#f2ead8" font-size="22" font-weight="700" opacity=".92">12,4 m</text>
+            <text x="24" y="60" fill="#f2ead8" opacity=".45" font-size="10" letter-spacing="2">QUÃNG ĐƯỜNG</text>
+            <g transform="translate(322 34)">
+              <circle r="11" fill="#0b2b2e" opacity=".7"/>
+              <circle r="3" fill="#f5c451"/>
+              <circle cy="-6" r="1.6" fill="#ffe9a8"/>
+              <text y="26" fill="#f5c451" font-size="14" font-weight="700" text-anchor="middle">27</text>
+            </g>
+          </g>
+
+          <!-- ======== STATE: AIMING (default) ======== -->
+          <g id="g-aim">
+            <!-- short arc preview (dashed, first segment only per spec) -->
+             <path d="M200 596 Q 218 497 241 484" stroke="#ffe9a8" stroke-width="2.5"
+                  fill="none" stroke-dasharray="1 9" stroke-linecap="round" opacity=".95"/>
+             <circle cx="241" cy="484" r="4" fill="#ffe9a8"/>
+            <!-- drag vector: anchor (196,668) pulled down-left to finger (150,716) -->
+            <g opacity=".9">
+              <circle cx="196" cy="668" r="4.5" fill="#9adbc8"/>
+              <path d="M196 668 L 150 716" stroke="#9adbc8" stroke-width="3" stroke-linecap="round"/>
+              <path d="M150 716 L 161 712 L 153 705 Z" fill="#9adbc8"/>
+              <circle cx="150" cy="716" r="16" fill="none" stroke="#9adbc8" stroke-width="2" opacity=".6"/>
+              <text x="150" y="748" fill="#9adbc8" font-size="11" text-anchor="middle"
+                    font-family="-apple-system,'Segoe UI',Roboto,sans-serif" opacity=".85">kéo xuống-trái → nhảy lên-phải</text>
+            </g>
+            <!-- drag zone hint -->
+            <rect x="0" y="690" width="390" height="90" fill="url(#dragZone)"/>
+            <path d="M195 726 v 0" stroke="none"/>
+            <text x="195" y="712" fill="#f2ead8" opacity=".5" font-size="10.5" text-anchor="middle"
+                  font-family="-apple-system,'Segoe UI',Roboto,sans-serif" letter-spacing="2">VÙNG KÉO ĐỂ NGẮM</text>
+          </g>
+
+          <!-- ======== STATE: FLIGHT ======== -->
+          <g id="g-flight">
+            <!-- full arc solid -->
+             <path d="M200 596 Q 244 382 296 464" stroke="#ffe9a8" stroke-width="2.5"
+                  fill="none" stroke-dasharray="none" opacity=".9"/>
+            <!-- frog mid-air, rotated along arc -->
+             <g transform="translate(246 456) rotate(24)">
+              <ellipse cx="0" cy="0" rx="24" ry="17" fill="url(#frogBody)"/>
+              <ellipse cx="4" cy="6" rx="14" ry="9" fill="#cde8c2" opacity=".85"/>
+              <g fill="#2f6b57" opacity=".5">
+                <circle cx="-10" cy="-6" r="2.4"/><circle cx="10" cy="-8" r="2"/>
+              </g>
+              <!-- stretched legs -->
+              <path d="M-20 8 q -12 6 -18 14" stroke="#3a7d55" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+              <path d="M18 8 q 10 8 8 16" stroke="#3a7d55" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+              <!-- eyes -->
+              <circle cx="-8" cy="-14" r="7" fill="url(#frogBody)"/>
+              <circle cx="10" cy="-14" r="7" fill="url(#frogBody)"/>
+              <circle cx="-8" cy="-15" r="5" fill="#f7f3e2"/>
+              <circle cx="10" cy="-15" r="5" fill="#f7f3e2"/>
+              <circle cx="-7" cy="-14" r="2.6" fill="#12312f"/>
+              <circle cx="11" cy="-14" r="2.6" fill="#12312f"/>
+              <circle cx="-6" cy="-15.5" r=".9" fill="#fff"/>
+              <circle cx="12" cy="-15.5" r=".9" fill="#fff"/>
+            </g>
+            <!-- landing pad highlight ring -->
+            <ellipse cx="300" cy="470" rx="52" ry="17" fill="none" stroke="#ffe9a8"
+                     stroke-width="2" stroke-dasharray="4 6" opacity=".8"/>
+            <!-- motion ripples under launch point -->
+            <g fill="url(#ripple)">
+              <ellipse cx="195" cy="652" rx="60" ry="10"/>
+              <ellipse cx="195" cy="652" rx="34" ry="6"/>
+            </g>
+            <text x="195" y="712" fill="#f2ead8" opacity=".5" font-size="10.5" text-anchor="middle"
+                  font-family="-apple-system,'Segoe UI',Roboto,sans-serif" letter-spacing="2">ĐANG BAY — KHÔNG ĐIỀU KHIỂN</text>
+          </g>
+
+          <!-- ======== STATE: DANGER (sinking leaf) ======== -->
+          <g id="g-danger">
+            <!-- hero pad sinking: darker, tilted, water overlay -->
+            <g transform="rotate(-4 195 644)">
+              <path d="M123 642 a72 23 0 1 1 144 0 l-30 4.5 a42 13 0 1 0 -84 0 z" fill="url(#padSink)"/>
+              <ellipse cx="195" cy="642" rx="62" ry="16.5" fill="#0f3f40" opacity=".45"/>
+            </g>
+            <!-- water spilling over the rim -->
+            <path d="M128 646 q 20 8 40 4 q 24 -4 48 2 q 26 6 50 -2"
+                  stroke="#9adbc8" stroke-width="3.5" fill="none" opacity=".55" stroke-linecap="round"/>
+            <!-- warning rings expanding from pad -->
+            <g fill="none" stroke="#e8896b">
+              <ellipse cx="195" cy="650" rx="84" ry="26" stroke-width="2" opacity=".85"/>
+              <ellipse cx="195" cy="650" rx="102" ry="33" stroke-width="1.5" opacity=".45"/>
+            </g>
+            <!-- warning badge -->
+            <g transform="translate(195 560)">
+              <circle r="17" fill="#0b2b2e" stroke="#e8896b" stroke-width="2"/>
+              <path d="M0 -8 L 7 6 L -7 6 Z" fill="none" stroke="#e8896b" stroke-width="2" stroke-linejoin="round"/>
+              <line x1="0" y1="-3" x2="0" y2="1.5" stroke="#e8896b" stroke-width="2" stroke-linecap="round"/>
+              <circle cy="4" r="1.1" fill="#e8896b"/>
+            </g>
+            <text x="195" y="712" fill="#e8896b" opacity=".9" font-size="10.5" text-anchor="middle"
+                  font-family="-apple-system,'Segoe UI',Roboto,sans-serif" letter-spacing="2">LÁ ĐANG CHÌM — NHẢY NGAY!</text>
+            <!-- frog alarmed (eyes wide) stays from base scene -->
+          </g>
+
+          <!-- bottom safe-area bar -->
+          <rect x="0" y="768" width="390" height="12" fill="#071e21"/>
+        </svg>
+      </div>
+
+      <div class="states" role="group" aria-label="Xem trước trạng thái chơi">
+        <button type="button" data-set-state="aim" aria-pressed="true">01 · Đang ngắm</button>
+        <button type="button" data-set-state="flight" aria-pressed="false">02 · Đang bay</button>
+        <button type="button" data-set-state="danger" aria-pressed="false">03 · Lá chìm</button>
+      </div>
+      <p class="phone-caption">Màn hình dọc · chơi bằng một ngón tay · offline</p>
+    </div>
+
+    <!-- ============ MARGIN ANNOTATIONS ============ -->
+    <aside class="notes" aria-label="Ghi chú thiết kế">
+
+      <div class="note">
+        <span class="note-num">01 — NGẮM</span>
+        <h3>Kéo để lấy đà</h3>
+        <p>Chạm và kéo trong vùng phía dưới; hướng nhảy <em>ngược hướng kéo</em>. Chỉ vẽ một đoạn dự báo ngắn ở đầu quỹ đạo — không lộ toàn bộ đường đáp.</p>
+      </div>
+
+      <div class="note">
+        <span class="note-num">02 — BAY</span>
+        <h3>Thả tay, ếch tự bay</h3>
+        <p>Theo hình cung, không điều khiển giữa không trung. Đáp giữa lá được thưởng Perfect (<em>+1 đom đóm</em>); chạm mép lá vẫn có thể sống nhưng không thưởng.</p>
+      </div>
+
+      <div class="note">
+        <span class="note-num">03 — CHÌM</span>
+        <h3>Áp lực trên chiếc lá</h3>
+        <p>Lá lún → nước tràn mép → rung và cảnh báo trước khi chìm (~3,0 giây, giả thuyết prototype 2,5–3,5 giây). Cảnh báo hiện <em>trực tiếp trên lá</em>, không dùng thanh UI.</p>
+      </div>
+
+      <div class="note">
+        <span class="note-num">04 — NHÁNH</span>
+        <h3>Gần an toàn, xa có thưởng</h3>
+        <p>Lá gần, rộng: dễ đáp. Lá xa, nhỏ, có cụm đom đóm (<em>+2</em>): đi nhanh hơn, cần căn lực. Không có nút chọn đường — <em>hướng và lực kéo chính là lựa chọn</em>.</p>
+      </div>
+
+      <div class="legend">
+        <h3>Bảng màu · Palette</h3>
+        <ul>
+          <li><span class="sw" style="background:#0b2b2e"></span>Đêm ao — nền ít chi tiết</li>
+          <li><span class="sw" style="background:#3f9a82"></span>Jade — nước &amp; thân ếch</li>
+          <li><span class="sw" style="background:#7fc98f"></span>Lá sen — sáng hơn nền</li>
+          <li><span class="sw" style="background:#f5c451"></span>Đom đóm — điểm nhấn phần thưởng</li>
+          <li><span class="sw" style="background:#e8896b"></span>Cảnh báo chìm</li>
+        </ul>
+      </div>
+
+      <div class="type-sample">
+        <h3 style="font-family:var(--font-sans);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--cream-faint);margin-bottom:var(--space-3)">Chữ · Typography</h3>
+        <div class="t-serif">Ếch Qua Mưa</div>
+        <div class="t-sans">Rainhop · HUD &amp; nhãn</div>
+        <p>Serif cho giọng kể editorial; sans tracking rộng cho HUD và nhãn hệ thống.</p>
+      </div>
+
+    </aside>
+  </div>
+
+  <footer>
+    Bản mẫu ý tưởng tĩnh (concept mockup minh họa không khí &amp; bảng màu) — chưa phải game; bản Godot 4 triển khai trên mặt phẳng 2D side-view. Các nút chỉ đổi hình minh họa, không có lối chơi thật.
+    <span class="en">Static concept illustration · Concept 01 · Godot build uses 2D side-view gameplay · no external assets, fonts or network</span>
+  </footer>
+</div>
+
+<script>
+  // Deterministic preview-state swaps only — no animation, no gameplay.
+  (function(){
+    var mock = document.getElementById('mock');
+    var buttons = document.querySelectorAll('.states button');
+    buttons.forEach(function(btn){
+      btn.addEventListener('click', function(){
+        mock.setAttribute('data-state', btn.getAttribute('data-set-state'));
+        buttons.forEach(function(b){
+          b.setAttribute('aria-pressed', String(b === btn));
+        });
+      });
+    });
+  })();
+</script>
+</body>
+</html>

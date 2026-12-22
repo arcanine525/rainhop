@@ -1,0 +1,21 @@
+# Godot 4+ specific ignores
+.godot/
+
+# Exported build artifacts
+build/
+
+# Godot-specific files
+*.translation
+override.cfg
+
+# Keystores and signing secrets (never commit)
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
