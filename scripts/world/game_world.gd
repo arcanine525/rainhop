@@ -4,8 +4,9 @@ extends Node2D
 signal state_changed(game_state: int)
 signal stats_updated(distance_m: float, run_fireflies: int)
 signal aim_started()
+signal aim_power_step(power_ratio: float)
 signal jump_launched(power_ratio: float)
-signal sink_warning()
+signal sink_warning(progress: float)
 signal landed_feedback(zone: int, perfect_bonus: int, pickup_bonus: int, world_pos: Vector2)
 signal run_ended(loss_reason: int, distance_m: float, run_fireflies: int)
 
@@ -45,6 +46,7 @@ var _pad_pool: Array = []
 var _active_pointer_id: int = -2 # -2 none, -1 mouse, >=0 touch index
 var _drag_start_screen: Vector2 = Vector2.ZERO
 var _drag_current_screen: Vector2 = Vector2.ZERO
+var _last_power_bucket: int = 0
 var _pending_launch_vel: Vector2 = Vector2.ZERO
 var _pending_launch_power: float = 0.0
 var _has_pending_launch: bool = false
@@ -219,6 +221,7 @@ func _clear_drag() -> void:
 	_active_pointer_id = -2
 	_drag_start_screen = Vector2.ZERO
 	_drag_current_screen = Vector2.ZERO
+	_last_power_bucket = 0
 	_preview_points = PackedVector2Array()
 
 
@@ -298,9 +301,14 @@ func _update_aim_preview() -> void:
 	var vel: Vector2 = BallisticsScript.drag_to_velocity(drag_vec)
 	if vel.length_squared() > 0.001:
 		var power: float = BallisticsScript.drag_to_power_ratio(drag_vec)
+		var bucket: int = int(floor(power * 5.0)) + 1
+		if bucket != _last_power_bucket:
+			_last_power_bucket = bucket
+			aim_power_step.emit(power)
 		frog.set_aim_state(power, vel)
 		_preview_points = BallisticsScript.build_preview_points(frog.position, vel)
 	else:
+		_last_power_bucket = 0
 		frog.set_aim_state(0.0)
 		_preview_points = PackedVector2Array()
 	queue_redraw()
@@ -322,9 +330,9 @@ func _commit_drag_release(release_pos: Vector2) -> void:
 	queue_redraw()
 
 
-func _on_pad_danger_pulse() -> void:
+func _on_pad_danger_pulse(progress: float) -> void:
 	if state.game_state == RainhopStateScript.GameState.PLAYING:
-		sink_warning.emit()
+		sink_warning.emit(progress)
 
 
 func _spawn_ring(pos: Vector2, color: Color, max_r: float) -> void:

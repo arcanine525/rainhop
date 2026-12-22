@@ -1,7 +1,7 @@
 class_name LilyPad
 extends Node2D
 
-signal danger_pulse()
+signal danger_pulse(progress: float)
 
 const GameConfigScript := preload("res://scripts/core/game_config.gd")
 const BallisticsScript := preload("res://scripts/core/ballistics.gd")
@@ -157,12 +157,12 @@ func step_pad(dt: float) -> bool:
 				_tilt_angle = sin(sink_elapsed * 18.0) * 0.055
 			if _last_stage < 3:
 				_danger_pulse_timer = 0.0
-				danger_pulse.emit()
+				danger_pulse.emit(progress)
 			else:
 				_danger_pulse_timer += dt
 				if _danger_pulse_timer >= 0.34:
 					_danger_pulse_timer = 0.0
-					danger_pulse.emit()
+					danger_pulse.emit(progress)
 		_last_stage = stage
 
 		if sink_elapsed >= sink_duration:

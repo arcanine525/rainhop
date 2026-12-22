@@ -59,6 +59,7 @@ func _ready() -> void:
 	world.state_changed.connect(_on_world_state_changed)
 	world.stats_updated.connect(_on_stats_updated)
 	world.aim_started.connect(_on_aim_started)
+	world.aim_power_step.connect(_on_aim_power_step)
 	world.jump_launched.connect(_on_jump_launched)
 	world.sink_warning.connect(_on_sink_warning)
 	world.landed_feedback.connect(_on_landed_feedback)
@@ -73,6 +74,7 @@ func _ready() -> void:
 	pause_toast.resume_requested.connect(_on_resume_requested)
 	wardrobe.skin_selected.connect(_on_skin_selected)
 	wardrobe.skin_unlocked.connect(_on_skin_unlocked)
+	wardrobe.closed.connect(_on_wardrobe_closed)
 
 
 func _notification(what: int) -> void:
@@ -107,37 +109,46 @@ func _on_stats_updated(distance_m: float, run_fireflies: int) -> void:
 		_current_biome_id = biome["id"]
 		world.set_biome_palette(biome, false)
 		hud.show_biome_banner(biome["name"])
+		audio_mgr.play_sfx("new_record", -3.0, 1.05)
 
 
 func _on_aim_started() -> void:
 	audio_mgr.unlock_audio()
-	audio_mgr.play_sfx("charge", -10.0, 1.0)
+	audio_mgr.play_sfx("charge", -6.0, 1.0)
+
+
+func _on_aim_power_step(power_ratio: float) -> void:
+	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("charge_tick", -7.0, lerpf(0.85, 1.42, power_ratio))
 
 
 func _on_jump_launched(power_ratio: float) -> void:
 	audio_mgr.unlock_audio()
-	audio_mgr.play_sfx("jump", -4.0, lerpf(0.92, 1.16, power_ratio))
+	audio_mgr.play_sfx("jump", -1.5, lerpf(0.90, 1.18, power_ratio))
 
 
-func _on_sink_warning() -> void:
-	audio_mgr.play_sfx("sink_warn", -6.0, 1.05)
+func _on_sink_warning(progress: float) -> void:
+	var urgency: float = clampf((progress - 0.75) / 0.25, 0.0, 1.0)
+	audio_mgr.play_sfx("sink_warn", -2.5, lerpf(1.0, 1.38, urgency))
 
 
 func _on_landed_feedback(zone: int, perfect_bonus: int, pickup_bonus: int, _world_pos: Vector2) -> void:
 	if pickup_bonus > 0:
-		audio_mgr.play_sfx("firefly_pickup", -3.0, 1.0)
+		audio_mgr.play_sfx("firefly_pickup", -1.5, 1.0)
 	if perfect_bonus > 0:
-		audio_mgr.play_sfx("land_perfect", -3.0, 1.0)
+		audio_mgr.play_sfx("land_perfect", -1.5, 1.0)
 	elif zone == BallisticsScript.LandingZone.EDGE_SAVE:
-		audio_mgr.play_sfx("land_edge", -4.0, 1.0)
+		audio_mgr.play_sfx("land_edge", -2.0, 1.0)
 	else:
-		audio_mgr.play_sfx("land_normal", -4.0, 1.0)
+		audio_mgr.play_sfx("land_normal", -2.0, 1.0)
 
 
 func _on_run_ended(loss_reason: int, distance_m: float, run_fireflies: int) -> void:
-	audio_mgr.play_sfx("splash_lose", -2.5, 1.0)
+	audio_mgr.play_sfx("splash_lose", -1.0, 1.0)
 	pause_toast.visible = false
 	var summary: Dictionary = save_mgr.record_run_result(distance_m, run_fireflies)
+	if summary["is_new_best"]:
+		audio_mgr.play_sfx("new_record", -2.0, 1.0)
 	hud.update_stats(distance_m, save_mgr.best_distance_m, run_fireflies)
 	game_over.show_result(
 		loss_reason,
@@ -155,11 +166,15 @@ func _on_mute_toggled() -> void:
 	audio_mgr.unlock_audio()
 	save_mgr.muted = not save_mgr.muted
 	audio_mgr.set_muted(save_mgr.muted)
+	if not save_mgr.muted:
+		audio_mgr.play_sfx("ui_click", -3.0, 1.0)
 	hud.set_mute_state(save_mgr.muted)
 	save_mgr.save_data()
 
 
 func _on_reduced_motion_toggled() -> void:
+	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("ui_click", -3.5, 1.05)
 	save_mgr.reduced_motion = not save_mgr.reduced_motion
 	world.set_reduced_motion(save_mgr.reduced_motion)
 	hud.set_reduced_motion_state(save_mgr.reduced_motion)
@@ -168,6 +183,7 @@ func _on_reduced_motion_toggled() -> void:
 
 func _on_replay_requested() -> void:
 	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("ui_click", -3.0, 1.1)
 	game_over.hide_overlay()
 	pause_toast.visible = false
 	var start_biome: Dictionary = BiomeCatalogScript.get_biome_for_distance(0.0)
@@ -178,25 +194,32 @@ func _on_replay_requested() -> void:
 
 
 func _on_resume_requested() -> void:
+	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("ui_click", -3.5, 1.0)
 	pause_toast.visible = false
 	world.resume_world()
 
 
 func _on_open_wardrobe() -> void:
 	audio_mgr.unlock_audio()
+	audio_mgr.play_sfx("ui_click", -3.5, 1.0)
 	world.cancel_active_drag()
 	wardrobe.open_wardrobe(save_mgr.total_fireflies, save_mgr.unlocked_skins, save_mgr.equipped_skin)
+
+
+func _on_wardrobe_closed() -> void:
+	audio_mgr.play_sfx("ui_click", -4.5, 0.92)
 
 
 func _on_skin_selected(skin_id: String) -> void:
 	if save_mgr.equip_skin(skin_id):
 		world.apply_frog_skin(CosmeticsCatalogScript.get_skin_by_id(skin_id))
-		audio_mgr.play_sfx("land_normal", -6.0, 1.15)
+		audio_mgr.play_sfx("ui_click", -3.0, 1.18)
 		wardrobe.refresh(save_mgr.total_fireflies, save_mgr.unlocked_skins, save_mgr.equipped_skin)
 
 
 func _on_skin_unlocked(skin_id: String, cost: int) -> void:
 	if save_mgr.unlock_skin(skin_id, cost):
 		world.apply_frog_skin(CosmeticsCatalogScript.get_skin_by_id(skin_id))
-		audio_mgr.play_sfx("firefly_pickup", -3.0, 1.0)
+		audio_mgr.play_sfx("new_record", -2.0, 1.08)
 		wardrobe.refresh(save_mgr.total_fireflies, save_mgr.unlocked_skins, save_mgr.equipped_skin)

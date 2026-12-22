@@ -7,6 +7,7 @@ const LevelGeneratorScript := preload("res://scripts/core/level_generator.gd")
 const SaveManagerScript := preload("res://scripts/core/save_manager.gd")
 const CosmeticsCatalogScript := preload("res://scripts/core/cosmetics_catalog.gd")
 const BiomeCatalogScript := preload("res://scripts/core/biome_catalog.gd")
+const AudioManagerScript := preload("res://scripts/core/audio_manager.gd")
 const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
 
 var _failures: int = 0
@@ -22,6 +23,7 @@ func _init() -> void:
 	_test_level_generator_1000_segments()
 	_test_save_manager_resilience()
 	_test_biome_transitions()
+	_test_audio_assets_and_manager()
 
 	if _failures > 0:
 		printerr("FAILED: %d assertion(s) failed." % _failures)
@@ -359,3 +361,26 @@ func _test_biome_transitions() -> void:
 		BiomeCatalogScript.get_biome_for_distance(60.0)["id"] == "mist_lake",
 		"Transitions to mist_lake at 55m+"
 	)
+
+
+func _test_audio_assets_and_manager() -> void:
+	var all_valid := true
+	var count := 0
+	for sfx_name in AudioManagerScript.SFX_STREAMS.keys():
+		var st: AudioStream = AudioManagerScript.SFX_STREAMS[sfx_name]
+		if not (st is AudioStreamWAV) or st.mix_rate != 44100 or st.data.size() <= 0:
+			all_valid = false
+		count += 1
+	var rain: AudioStream = AudioManagerScript.RAIN_STREAM
+	if not (rain is AudioStreamWAV) or rain.mix_rate != 44100 or rain.data.size() <= 0:
+		all_valid = false
+	_assert_true(all_valid and count == 11, "All 11 SFX + ambient rain load as 44.1kHz WAV streams")
+
+	var mgr = AudioManagerScript.new()
+	mgr._ready()
+	var jump_p: AudioStreamPlayer = mgr.get_player("jump")
+	_assert_true(
+		jump_p != null and jump_p.playback_type == AudioServer.PLAYBACK_TYPE_STREAM and jump_p.max_polyphony == 4,
+		"AudioManager binds dedicated polyphonic STREAM players (fixes Godot 4.3 Web Sample bug)"
+	)
+	mgr.free()
