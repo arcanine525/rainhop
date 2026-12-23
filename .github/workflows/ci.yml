@@ -40,13 +40,25 @@ jobs:
       - name: Import project resources
         run: godot --headless --path . --import
 
-      - name: Run headless core tests
-        run: godot --headless --path . --script tests/run_core_tests.gd
+      - name: Run headless core tests (fail on any script error)
+        run: |
+          set -o pipefail
+          godot --headless --path . --script tests/run_core_tests.gd 2>&1 | tee test_output.log
+          grep -q "PASS: All Rainhop core tests passed." test_output.log
+          if grep -qE "SCRIPT ERROR:|Parse Error:|Compile Error:" test_output.log; then
+            echo "Found GDScript parse/runtime errors!"
+            exit 1
+          fi
 
       - name: Export Web (single-thread + PWA)
         run: |
+          set -o pipefail
           mkdir -p build/web
-          godot --headless --path . --export-release "Web" build/web/index.html
+          godot --headless --path . --export-release "Web" build/web/index.html 2>&1 | tee web_export.log
+          if grep -qE "SCRIPT ERROR:|Parse Error:|Compile Error:" web_export.log; then
+            echo "Found GDScript errors during Web export!"
+            exit 1
+          fi
           touch build/web/.nojekyll
           ls -lh build/web/
           test -f build/web/index.html

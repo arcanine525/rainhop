@@ -16,16 +16,17 @@ const SFX_STREAMS := {
 }
 
 const RAIN_STREAM := preload("res://assets/audio/rain_ambient.wav")
+const MUSIC_STREAM := preload("res://assets/audio/pond_music.wav")
 
 var muted: bool = false
 var _unlocked: bool = false
 var _players: Dictionary = {}
 var _rain_player: AudioStreamPlayer
+var _music_player: AudioStreamPlayer
 
 
 func _ready() -> void:
 	# Dedicated pre-bound AudioStreamPlayer per SFX using PLAYBACK_TYPE_STREAM.
-	# Avoids Godot 4.3 Web single-thread PLAYBACK_TYPE_SAMPLE silent/bus bugs and supports clean polyphony.
 	for sfx_name in SFX_STREAMS.keys():
 		var p := AudioStreamPlayer.new()
 		p.name = "SFX_%s" % sfx_name
@@ -35,33 +36,62 @@ func _ready() -> void:
 		add_child(p)
 		_players[sfx_name] = p
 
-	_rain_player = AudioStreamPlayer.new()
-	_rain_player.name = "AmbientRain"
-	_rain_player.volume_db = -10.5
-	_rain_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
-	if RAIN_STREAM is AudioStreamWAV and RAIN_STREAM.data.size() > 0:
-		RAIN_STREAM.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		RAIN_STREAM.loop_begin = 0
-		RAIN_STREAM.loop_end = int(RAIN_STREAM.data.size() / 2)
-	_rain_player.stream = RAIN_STREAM
-	_rain_player.finished.connect(_on_rain_finished)
-	add_child(_rain_player)
+	_rain_player = _create_loop_player("AmbientRain", RAIN_STREAM, -14.0, _on_rain_finished)
+	_music_player = _create_loop_player("PondMusic", MUSIC_STREAM, -8.5, _on_music_finished)
 
-	# Native desktop/mobile can start ambient right away; Web waits for first pointer/touch gesture.
+	# Native desktop/mobile can start ambient + BGM right away; Web unlocks on first gesture.
 	if not OS.has_feature("web"):
 		unlock_audio()
 
 
+func _create_loop_player(node_name: String, base_stream: AudioStream, vol_db: float, on_finish: Callable) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = node_name
+	player.volume_db = vol_db
+	player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	var dup_stream: AudioStream = base_stream.duplicate()
+	if dup_stream is AudioStreamWAV and dup_stream.data.size() > 0:
+		var wav_stream: AudioStreamWAV = dup_stream
+		wav_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav_stream.loop_begin = 0
+		wav_stream.loop_end = int(wav_stream.data.size() / 2)
+		player.stream = wav_stream
+	else:
+		player.stream = dup_stream
+	player.finished.connect(on_finish)
+	add_child(player)
+	return player
+
+
+func _input(event: InputEvent) -> void:
+	if _unlocked:
+		return
+	if (
+		(event is InputEventMouseButton and event.pressed)
+		or (event is InputEventScreenTouch and event.pressed)
+		or (event is InputEventKey and event.pressed)
+	):
+		unlock_audio()
+
+
 func _on_rain_finished() -> void:
-	# Ironclad loop fallback in case a browser ignores AudioStreamWAV loop flags
 	if _unlocked and not muted and _rain_player != null and _rain_player.is_inside_tree():
 		_rain_player.play()
 
 
+func _on_music_finished() -> void:
+	if _unlocked and not muted and _music_player != null and _music_player.is_inside_tree():
+		_music_player.play()
+
+
 func unlock_audio() -> void:
 	_unlocked = true
-	if not muted and _rain_player != null and _rain_player.is_inside_tree() and not _rain_player.playing:
+	if muted:
+		return
+	if _rain_player != null and _rain_player.is_inside_tree() and not _rain_player.playing:
 		_rain_player.play()
+	if _music_player != null and _music_player.is_inside_tree() and not _music_player.playing:
+		_music_player.play()
 
 
 func set_muted(is_muted: bool) -> void:
@@ -72,8 +102,13 @@ func set_muted(is_muted: bool) -> void:
 	if muted:
 		if _rain_player != null and _rain_player.playing:
 			_rain_player.stop()
-	elif _unlocked and _rain_player != null and _rain_player.is_inside_tree() and not _rain_player.playing:
-		_rain_player.play()
+		if _music_player != null and _music_player.playing:
+			_music_player.stop()
+	elif _unlocked:
+		if _rain_player != null and _rain_player.is_inside_tree() and not _rain_player.playing:
+			_rain_player.play()
+		if _music_player != null and _music_player.is_inside_tree() and not _music_player.playing:
+			_music_player.play()
 
 
 func play_sfx(sfx_name: String, volume_db: float = -2.0, pitch_scale: float = 1.0) -> void:
@@ -93,3 +128,7 @@ func play_sfx(sfx_name: String, volume_db: float = -2.0, pitch_scale: float = 1.
 
 func get_player(sfx_name: String) -> AudioStreamPlayer:
 	return _players.get(sfx_name, null)
+
+
+func get_music_player() -> AudioStreamPlayer:
+	return _music_player

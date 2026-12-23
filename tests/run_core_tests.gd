@@ -9,6 +9,7 @@ const CosmeticsCatalogScript := preload("res://scripts/core/cosmetics_catalog.gd
 const BiomeCatalogScript := preload("res://scripts/core/biome_catalog.gd")
 const AudioManagerScript := preload("res://scripts/core/audio_manager.gd")
 const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
+const MainScene := preload("res://scenes/main.tscn")
 
 var _failures: int = 0
 
@@ -24,6 +25,7 @@ func _init() -> void:
 	_test_save_manager_resilience()
 	_test_biome_transitions()
 	_test_audio_assets_and_manager()
+	_test_main_scene_boots_cleanly()
 
 	if _failures > 0:
 		printerr("FAILED: %d assertion(s) failed." % _failures)
@@ -372,15 +374,41 @@ func _test_audio_assets_and_manager() -> void:
 			all_valid = false
 		count += 1
 	var rain: AudioStream = AudioManagerScript.RAIN_STREAM
+	var music: AudioStream = AudioManagerScript.MUSIC_STREAM
 	if not (rain is AudioStreamWAV) or rain.mix_rate != 44100 or rain.data.size() <= 0:
 		all_valid = false
-	_assert_true(all_valid and count == 11, "All 11 SFX + ambient rain load as 44.1kHz WAV streams")
+	if not (music is AudioStreamWAV) or music.mix_rate != 44100 or music.data.size() <= 0:
+		all_valid = false
+	_assert_true(all_valid and count == 11, "All 11 SFX + rain + pond BGM load as 44.1kHz WAV streams")
 
 	var mgr = AudioManagerScript.new()
 	mgr._ready()
 	var jump_p: AudioStreamPlayer = mgr.get_player("jump")
+	var bgm_p: AudioStreamPlayer = mgr.get_music_player()
 	_assert_true(
-		jump_p != null and jump_p.playback_type == AudioServer.PLAYBACK_TYPE_STREAM and jump_p.max_polyphony == 4,
-		"AudioManager binds dedicated polyphonic STREAM players (fixes Godot 4.3 Web Sample bug)"
+		jump_p != null
+		and jump_p.playback_type == AudioServer.PLAYBACK_TYPE_STREAM
+		and jump_p.max_polyphony == 4
+		and bgm_p != null
+		and bgm_p.stream is AudioStreamWAV
+		and bgm_p.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD,
+		"AudioManager binds polyphonic STREAM players + looping pond BGM without const mutation"
 	)
 	mgr.free()
+
+
+func _test_main_scene_boots_cleanly() -> void:
+	var main_node := MainScene.instantiate()
+	_assert_true(main_node != null, "Main scene instantiates cleanly")
+	get_root().add_child(main_node)
+	_assert_true(
+		main_node.world != null
+		and main_node.hud != null
+		and main_node.audio_mgr != null
+		and main_node.game_over != null
+		and main_node.pause_toast != null
+		and main_node.wardrobe != null,
+		"Main scene boots with World, HUD, AudioManager, GameOver, PauseToast, and Wardrobe"
+	)
+	get_root().remove_child(main_node)
+	main_node.free()
