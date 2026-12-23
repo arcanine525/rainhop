@@ -14,8 +14,8 @@ const MainScene := preload("res://scenes/main.tscn")
 var _failures: int = 0
 
 
-func _init() -> void:
-	print("Running Rainhop P0 core test suite...")
+func _initialize() -> void:
+	print("Running Rainhop full core + boot test suite...")
 	_test_game_config_invariants()
 	_test_state_machine_guards()
 	_test_ballistics_determinism_and_preview()
