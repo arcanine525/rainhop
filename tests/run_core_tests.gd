@@ -12,9 +12,13 @@ const LilyPadScene := preload("res://scenes/entities/lily_pad.tscn")
 const MainScene := preload("res://scenes/main.tscn")
 
 var _failures: int = 0
+var _ran: bool = false
 
 
-func _initialize() -> void:
+func _process(_delta: float) -> bool:
+	if _ran:
+		return true
+	_ran = true
 	print("Running Rainhop full core + boot test suite...")
 	_test_game_config_invariants()
 	_test_state_machine_guards()
@@ -33,6 +37,7 @@ func _initialize() -> void:
 	else:
 		print("PASS: All Rainhop core tests passed.")
 		quit(0)
+	return true
 
 
 func _assert_true(cond: bool, msg: String) -> void:
@@ -409,6 +414,13 @@ func _test_main_scene_boots_cleanly() -> void:
 		and main_node.pause_toast != null
 		and main_node.wardrobe != null,
 		"Main scene boots with World, HUD, AudioManager, GameOver, PauseToast, and Wardrobe"
+	)
+	main_node.audio_mgr.unlock_audio()
+	main_node.audio_mgr.play_sfx("jump")
+	_assert_true(
+		main_node.audio_mgr.get_music_player() != null
+		and main_node.audio_mgr.get_player("jump") != null,
+		"Live Main AudioManager unlocks BGM and triggers SFX without errors"
 	)
 	get_root().remove_child(main_node)
 	main_node.free()
